@@ -21,11 +21,10 @@ struct DeskCameraViewModelTests {
         }
 
         func stream(
-            _ lens: DeskCameraLens,
-            isZoomed: Bool,
+            _ options: DeskCameraOptions,
             onFrame: @escaping @Sendable (DeskCameraFrame) -> Void
         ) async throws {
-            let name = lens.rawValue + (isZoomed ? " 2x" : "")
+            let name = options.lens.rawValue + (options.isZoomed ? " 2x" : "") + (options.isTorchOn ? " light" : "")
             events.withLock { $0.append("open \(name)") }
             defer { events.withLock { $0.append("close \(name)") } }
             if let error { throw error }
@@ -82,7 +81,7 @@ struct DeskCameraViewModelTests {
         viewModel.endViewing()
     }
 
-    @Test func zoomingRestartsTheCamera() async throws {
+    @Test func zoomAndLightRestartTheCamera() async throws {
         let link = FakeLink()
         let viewModel = makeViewModel(settings: try makeSettings(), link: link)
 
@@ -90,6 +89,8 @@ struct DeskCameraViewModelTests {
         _ = try await link.waitForEvents(count: 1)
         viewModel.setZoomed(true)
         #expect(try await link.waitForEvents(count: 3) == ["open main", "close main", "open main 2x"])
+        viewModel.setTorchOn(true)
+        #expect(try await link.waitForEvents(count: 5).suffix(2) == ["close main 2x", "open main 2x light"])
         viewModel.endViewing()
     }
 

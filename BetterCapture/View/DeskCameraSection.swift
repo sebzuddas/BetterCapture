@@ -16,11 +16,20 @@ struct DeskCameraSection: View {
             HStack {
                 SectionHeader(title: "Desk Camera")
 
-                Toggle("2x", isOn: zoom)
-                    .toggleStyle(.button)
-                    .controlSize(.small)
-                    .help("Zoom in to 2x")
-                    .disabled(viewModel.isRecording)
+                Group {
+                    Toggle(
+                        "Light",
+                        systemImage: viewModel.isTorchOn ? "flashlight.on.fill" : "flashlight.off.fill",
+                        isOn: torch
+                    )
+                        .labelStyle(.iconOnly)
+                        .help("Turn on the phone's light")
+                    Toggle("2x", isOn: zoom)
+                        .help("Zoom in to 2x")
+                }
+                .toggleStyle(.button)
+                .controlSize(.small)
+                .disabled(viewModel.isRecording)
 
                 Button("Rotate", systemImage: "rotate.right", action: viewModel.rotate)
                     .labelStyle(.iconOnly)
@@ -72,6 +81,10 @@ struct DeskCameraSection: View {
 
     private var lens: Binding<DeskCameraLens> {
         Binding { settings.deskCameraLens } set: { viewModel.select($0) }
+    }
+
+    private var torch: Binding<Bool> {
+        Binding { viewModel.isTorchOn } set: { viewModel.setTorchOn($0) }
     }
 
     private var zoom: Binding<Bool> {

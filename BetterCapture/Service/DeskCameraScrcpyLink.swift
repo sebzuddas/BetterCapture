@@ -15,6 +15,8 @@ nonisolated struct DeskCameraScrcpyLink: DeskCameraLink {
     private static let port: NWEndpoint.Port = 27200
     /// scrcpy sends the phone's name before the video, padded to this size
     private static let deviceNameByteCount = 64
+    /// Then come the codec's name and the picture's size, which the video itself holds as well
+    private static let streamInfoByteCount = 4 + 12
     private static let connectTimeout = Duration.seconds(10)
     /// How long the phone may send nothing before the stream counts as lost
     private static let stallTimeout = Duration.seconds(5)
@@ -25,8 +27,7 @@ nonisolated struct DeskCameraScrcpyLink: DeskCameraLink {
     )
 
     func stream(
-        _ lens: DeskCameraLens,
-        isZoomed: Bool,
+        _ options: DeskCameraOptions,
         onFrame: @escaping @Sendable (DeskCameraFrame) -> Void
     ) async throws {
         let version = try await installedVersion()
@@ -35,8 +36,7 @@ nonisolated struct DeskCameraScrcpyLink: DeskCameraLink {
         let command = DeskCameraScrcpyCommand(
             version: version,
             connectionID: DeskCameraScrcpyCommand.makeConnectionID(),
-            lens: lens,
-            isZoomed: isZoomed
+            options: options
         )
 
         let adb = DeskCameraTools.adb
@@ -150,7 +150,7 @@ nonisolated struct DeskCameraScrcpyLink: DeskCameraLink {
             }
             defer { group.cancelAll() }
 
-            _ = try await connection.receive(byteCount: Self.deviceNameByteCount)
+            _ = try await connection.receive(byteCount: Self.deviceNameByteCount + Self.streamInfoByteCount)
             var format: CMVideoFormatDescription?
 
             while true {

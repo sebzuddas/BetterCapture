@@ -24,6 +24,8 @@ final class DeskCameraViewModel {
 
     private(set) var status = Status.off
     private(set) var isRecording = false
+    /// Whether the phone's light is on while its camera is. Not remembered, so it never comes as a surprise
+    private(set) var isTorchOn = false
     /// Whether the running recording lacks the sound it should have
     private(set) var isMissingSound = false
     /// Recorded time so far
@@ -102,8 +104,7 @@ final class DeskCameraViewModel {
     @ObservationIgnored private var timerTask: Task<Void, Never>?
     @ObservationIgnored private var viewerCount = 0
     @ObservationIgnored private var streamTask: Task<Void, Never>?
-    @ObservationIgnored private var streamingLens: DeskCameraLens?
-    @ObservationIgnored private var isStreamZoomed = false
+    @ObservationIgnored private var streamingOptions: DeskCameraOptions?
 
     /// How long to wait before looking for the phone again after a failure
     private static let retryInterval = Duration.seconds(2)
@@ -140,6 +141,12 @@ final class DeskCameraViewModel {
     func setZoomed(_ isZoomed: Bool) {
         guard !isRecording else { return }
         settings.isDeskCameraZoomed = isZoomed
+        updateStream()
+    }
+
+    func setTorchOn(_ isOn: Bool) {
+        guard !isRecording else { return }
+        isTorchOn = isOn
         updateStream()
     }
 
@@ -298,29 +305,31 @@ final class DeskCameraViewModel {
 
     /// Starts, stops or switches the stream to match what is needed now
     private func updateStream() {
-        let lens = viewerCount > 0 || isRecording ? settings.deskCameraLens : nil
-        let isZoomed = settings.isDeskCameraZoomed
-        guard lens != streamingLens || (lens != nil && isZoomed != isStreamZoomed) else { return }
-        streamingLens = lens
-        isStreamZoomed = isZoomed
+        let options = viewerCount > 0 || isRecording ? DeskCameraOptions(
+            lens: settings.deskCameraLens,
+            isZoomed: settings.isDeskCameraZoomed,
+            isTorchOn: isTorchOn
+        ) : nil
+        guard options != streamingOptions else { return }
+        streamingOptions = options
 
         let previous = streamTask
         previous?.cancel()
-        status = lens == nil ? .off : .connecting
+        status = options == nil ? .off : .connecting
 
         streamTask = Task { [weak self] in
             // Only one stream can use the phone's cameras, so the previous one has to be gone
             await previous?.value
-            guard let lens else { return }
+            guard let options else { return }
 
             while !Task.isCancelled, let self {
-                await self.stream(lens, isZoomed: isZoomed)
+                await self.stream(options)
                 try? await Task.sleep(for: Self.retryInterval)
             }
         }
     }
 
-    private func stream(_ lens: DeskCameraLens, isZoomed: Bool) async {
+    private func stream(_ options: DeskCameraOptions) async {
         clock.withLock { $0 = DeskCameraClock() }
         let (firstFrame, signal) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingOldest(1))
         let liveTask = Task { [weak self] in
@@ -332,7 +341,7 @@ final class DeskCameraViewModel {
         defer { liveTask.cancel() }
 
         do {
-            try await link.stream(lens, isZoomed: isZoomed) { [preview, weak self] frame in
+            try await link.stream(options) { [preview, weak self] frame in
                 preview.show(frame)
                 signal.yield()
                 guard let self else { return }

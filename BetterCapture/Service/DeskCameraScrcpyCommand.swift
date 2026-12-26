@@ -13,8 +13,7 @@ nonisolated struct DeskCameraScrcpyCommand {
     let version: String
     /// Tells connections apart, as 6 hex digits
     let connectionID: String
-    let lens: DeskCameraLens
-    var isZoomed = false
+    let options: DeskCameraOptions
 
     /// The arguments for `adb shell`
     var shellArguments: [String] {
@@ -33,14 +32,13 @@ nonisolated struct DeskCameraScrcpyCommand {
             "audio=0",
             "control=0",
             "video_source=camera",
-            "camera_id=\(lens.cameraID)",
+            "camera_id=\(options.lens.cameraID)",
             "camera_size=1920x1080",
             "video_bit_rate=16000000",
             // Half of the wanted second, because scrcpy tells the encoder to expect
             // twice the frame rate the camera delivers
-            "video_codec_options=i-frame-interval:float=.5",
-            "send_stream_meta=0"
-        ] + (isZoomed ? ["camera_zoom=2"] : [])
+            "video_codec_options=i-frame-interval:float=.5"
+        ] + (options.isZoomed ? ["camera_zoom=2"] : []) + (options.isTorchOn ? ["camera_torch=true"] : [])
     }
 
     static func makeConnectionID() -> String {
