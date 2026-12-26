@@ -57,6 +57,13 @@ final class AudioDeviceService {
         logger.info("Found \(self.availableDevices.count) audio input devices")
     }
 
+    /// The name of a microphone, or of the system's default one
+    func name(ofDevice id: String?) -> String {
+        availableDevices.first { $0.id == id }?.name
+            ?? AVCaptureDevice.default(for: .audio)?.localizedName
+            ?? "No microphone"
+    }
+
     // MARK: - Private Methods
 
     private func setupNotifications() {

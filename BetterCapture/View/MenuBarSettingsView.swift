@@ -514,8 +514,11 @@ struct AudioSettingsSection: View {
     @Bindable var settings: SettingsStore
     let audioDeviceService: AudioDeviceService
     let audioLevelMonitor: AudioLevelMonitor
+    let permissionService: PermissionService
     /// Dims the sound indicators while a recording is paused
     var isPaused = false
+    /// Disables the settings, but not the meter's clip light
+    var isLocked = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -531,13 +534,19 @@ struct AudioSettingsSection: View {
                         .frame(width: 40, height: 16)
                 }
             }
+            .disabled(isLocked)
 
             // Microphone Toggle
-            MenuBarToggle(name: "Capture Microphone", isOn: $settings.captureMicrophone) {
-                if settings.captureMicrophone {
-                    AudioLevelIndicator(spectrum: audioLevelMonitor.microphone, isDimmed: isPaused)
-                        .frame(width: 40, height: 16)
-                }
+            MenuBarToggle(name: "Capture Microphone", isOn: $settings.captureMicrophone)
+                .disabled(isLocked)
+
+            if settings.captureMicrophone, permissionService.microphoneState == .granted {
+                MicrophoneMeterView(
+                    microphoneName: audioDeviceService.name(ofDevice: settings.selectedMicrophoneID),
+                    meter: audioLevelMonitor.microphoneMeter,
+                    isDimmed: isPaused,
+                    clearClipping: audioLevelMonitor.clearClipping
+                )
             }
 
             // Microphone Source Picker (only shown when microphone is enabled)
@@ -546,6 +555,7 @@ struct AudioSettingsSection: View {
                     selectedID: $settings.selectedMicrophoneID,
                     devices: audioDeviceService.availableDevices
                 )
+                .disabled(isLocked)
             }
 
             // Audio Codec Picker (shows all codecs, disables incompatible ones)
@@ -562,8 +572,16 @@ struct AudioSettingsSection: View {
                     )
                 }
             )
+            .disabled(isLocked)
         }
         .monitorsAudioLevels(audioLevelMonitor)
+        .task(id: settings.captureMicrophone) {
+            guard settings.captureMicrophone, permissionService.microphoneState != .granted else { return }
+            await permissionService.requestMicrophonePermission()
+            if permissionService.microphoneState == .granted {
+                audioLevelMonitor.microphoneAccessWasGranted()
+            }
+        }
     }
 }
 
@@ -705,7 +723,8 @@ struct PresenterOverlaySettingsSection: View {
         AudioSettingsSection(
             settings: SettingsStore(),
             audioDeviceService: AudioDeviceService(),
-            audioLevelMonitor: AudioLevelMonitor(settings: SettingsStore())
+            audioLevelMonitor: AudioLevelMonitor(settings: SettingsStore()),
+            permissionService: PermissionService()
         )
     }
     .frame(width: 320)

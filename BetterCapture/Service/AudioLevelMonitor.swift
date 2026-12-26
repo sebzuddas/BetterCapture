@@ -3,7 +3,7 @@
 //  BetterCapture
 //
 
-import Foundation
+import AVFoundation
 import Observation
 
 /// Provides the live levels shown by the sound indicators.
@@ -19,6 +19,7 @@ final class AudioLevelMonitor {
 
     private(set) var systemAudio = AudioSpectrum.none
     private(set) var microphone = AudioSpectrum.none
+    private(set) var microphoneMeter = MicrophoneMeter()
 
     /// Receives the sample buffers of recordings and of the idle sources
     let meter = AudioLevelMeter()
@@ -27,6 +28,8 @@ final class AudioLevelMonitor {
     @ObservationIgnored private let systemAudioSource: SystemAudioLevelSource
     @ObservationIgnored private let microphoneSource: MicrophoneLevelSource
 
+    /// The microphone ``microphoneMeter`` belongs to
+    @ObservationIgnored private var meteredMicrophoneID: String?
     @ObservationIgnored private var viewerCount = 0
     @ObservationIgnored private var isRecording = false
     @ObservationIgnored private var updateTask: Task<Void, Never>?
@@ -69,6 +72,16 @@ final class AudioLevelMonitor {
         updateSources()
     }
 
+    /// Call after microphone access was granted, since a source started without it stays silent
+    func microphoneAccessWasGranted() {
+        runningSources.microphone = false
+        updateSources()
+    }
+
+    func clearClipping() {
+        microphoneMeter.clearClipping()
+    }
+
     // MARK: - Recording
 
     /// Stops the idle sources, so they are released before the recording opens the devices
@@ -99,8 +112,10 @@ final class AudioLevelMonitor {
         sampleTask?.cancel()
         sampleTask = nil
         _ = meter.drain()
+        _ = meter.readMicrophoneLevel()
         systemAudio = .none
         microphone = .none
+        microphoneMeter = MicrophoneMeter()
     }
 
     /// Shows the latest spectra, fading a source out once its audio stops arriving
@@ -108,6 +123,18 @@ final class AudioLevelMonitor {
         let latest = meter.drain()
         systemAudio = latest.systemAudio ?? systemAudio.decayed(by: Self.idleDecay)
         microphone = latest.microphone ?? microphone.decayed(by: Self.idleDecay)
+
+        guard settings.captureMicrophone else { return }
+        let deviceID = settings.selectedMicrophoneID ?? AVCaptureDevice.default(for: .audio)?.uniqueID
+        if deviceID != meteredMicrophoneID {
+            meteredMicrophoneID = deviceID
+            microphoneMeter = MicrophoneMeter()
+        }
+        microphoneMeter.update(
+            with: meter.readMicrophoneLevel(),
+            at: .now,
+            silenceThreshold: deviceID.map(settings.silenceThreshold) ?? MicrophoneMeter.defaultSilenceThreshold
+        )
     }
 
     // MARK: - Idle Sources

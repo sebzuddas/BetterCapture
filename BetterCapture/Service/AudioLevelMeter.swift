@@ -25,12 +25,17 @@ nonisolated final class AudioLevelMeter: Sendable {
     private struct Sources {
         var systemAudio = Source()
         var microphone = Source()
+        var microphoneLevel = MicrophoneLevelAnalyzer()
     }
 
     private let sources = Mutex(Sources())
 
     /// Analyzes a buffer, called on the capture queue
     func ingest(_ sampleBuffer: CMSampleBuffer, from source: AudioSource) {
+        if source == .microphone {
+            sources.withLock { $0.microphoneLevel.ingest(sampleBuffer) }
+        }
+
         guard let samples = Self.monoSamples(of: sampleBuffer, count: SpectrumAnalyzer.fftSize) else { return }
 
         sources.withLock { sources in
@@ -52,6 +57,11 @@ nonisolated final class AudioLevelMeter: Sendable {
             }
             return (sources.systemAudio.latest, sources.microphone.latest)
         }
+    }
+
+    /// The microphone's level since the last call, `nil` without new audio
+    func readMicrophoneLevel() -> MicrophoneLevel? {
+        sources.withLock { $0.microphoneLevel.read() }
     }
 
     // MARK: - Sample Buffer Parsing

@@ -122,15 +122,17 @@ struct MenuBarView: View {
                     cameraDeviceService: viewModel.cameraDeviceService,
                     permissionService: viewModel.permissionService
                 )
-
-                AudioSettingsSection(
-                    settings: viewModel.settings,
-                    audioDeviceService: viewModel.audioDeviceService,
-                    audioLevelMonitor: viewModel.audioLevelMonitor,
-                    isPaused: viewModel.isPaused
-                )
             }
             .disabled(isRecording)
+
+            AudioSettingsSection(
+                settings: viewModel.settings,
+                audioDeviceService: viewModel.audioDeviceService,
+                audioLevelMonitor: viewModel.audioLevelMonitor,
+                permissionService: viewModel.permissionService,
+                isPaused: viewModel.isPaused,
+                isLocked: isRecording
+            )
 
             MenuBarDivider()
 
