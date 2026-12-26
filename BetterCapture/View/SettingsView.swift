@@ -352,9 +352,9 @@ struct GeneralSettingsView: View {
                     Button("Check for Update") {
                         updaterService.checkForUpdates()
                     }
-                    .disabled(!updaterService.canCheckForUpdates)
                 }
             }
+            .disabled(!updaterService.canCheckForUpdates)
 
             AboutSection()
         }

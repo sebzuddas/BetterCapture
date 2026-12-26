@@ -26,7 +26,7 @@ struct BetterCaptureApp: App {
         // Using .window style to support custom toggle switches.
         // The compact layout uses its own status item, see ``CompactBadgeCoordinator``
         MenuBarExtra(isInserted: .constant(viewModel.settings.layoutMode == .comfortable)) {
-            MenuBarView(viewModel: viewModel)
+            MenuBarView(viewModel: viewModel, deskCamera: appDelegate.deskCamera)
                 .task {
                     await viewModel.requestPermissionsOnLaunch()
                 }

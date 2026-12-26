@@ -1,0 +1,83 @@
+//
+//  DeskCameraSection.swift
+//  BetterCapture
+//
+
+import SwiftUI
+
+/// The menu's controls for filming the desk with the phone
+struct DeskCameraSection: View {
+    let viewModel: DeskCameraViewModel
+
+    private var settings: SettingsStore { viewModel.settings }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                SectionHeader(title: "Desk Camera")
+
+                Button("Rotate", systemImage: "rotate.right", action: viewModel.rotate)
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .help("Turn the picture by 90 degrees")
+                    .padding(.trailing, 12)
+            }
+            .padding(.top, 8)
+
+            Picker("Camera", selection: lens) {
+                ForEach(DeskCameraLens.allCases, id: \.self) { lens in
+                    Text(lens.label).tag(lens)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .padding(.horizontal, 12)
+            .padding(.vertical, 4)
+
+            DeskCameraPicture(viewModel: viewModel)
+        }
+        .onAppear { viewModel.beginViewing() }
+        .onDisappear { viewModel.endViewing() }
+    }
+
+    private var lens: Binding<DeskCameraLens> {
+        Binding { settings.deskCameraLens } set: { viewModel.select($0) }
+    }
+}
+
+/// The live picture across the menu's full width, with the camera's status on top while it isn't live
+struct DeskCameraPicture: View {
+    let viewModel: DeskCameraViewModel
+
+    private var aspectRatio: CGFloat {
+        viewModel.settings.deskCameraQuarterTurns.isMultiple(of: 2) ? 16 / 9 : 9 / 16
+    }
+
+    var body: some View {
+        DeskCameraLiveView(
+            preview: viewModel.preview,
+            quarterTurns: viewModel.settings.deskCameraQuarterTurns
+        )
+        .aspectRatio(aspectRatio, contentMode: .fit)
+        .background(.black)
+        .overlay {
+            switch viewModel.status {
+            case .off, .live:
+                EmptyView()
+            case .connecting:
+                ProgressView()
+                    .controlSize(.small)
+            case .failed(let error):
+                Text(error.localizedDescription)
+                    .font(.callout)
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .padding()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(.black)
+            }
+        }
+        .padding(.vertical, 8)
+    }
+}

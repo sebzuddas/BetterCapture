@@ -14,7 +14,7 @@ import Foundation
 /// talks to the app it came with, even when started through a link on the `PATH`.
 struct ControlClient {
 
-    static let releaseBundleIdentifier = "com.sattlerjoshua.BetterCapture"
+    static let releaseBundleIdentifier = "com.sebzuddas.BetterCaptureDesk"
 
     /// The app bundle this tool is inside of, if any
     let appURL: URL?

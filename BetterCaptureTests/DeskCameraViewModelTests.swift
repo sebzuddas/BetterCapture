@@ -1,0 +1,91 @@
+//
+//  DeskCameraViewModelTests.swift
+//  BetterCaptureTests
+//
+
+import Foundation
+import Synchronization
+import Testing
+@testable import BetterCapture
+
+@MainActor
+struct DeskCameraViewModelTests {
+
+    /// Streams nothing until cancelled, noting which cameras were opened and closed
+    private final class FakeLink: DeskCameraLink {
+        let events = Mutex<[String]>([])
+        let error: DeskCameraError?
+
+        init(error: DeskCameraError? = nil) {
+            self.error = error
+        }
+
+        func stream(_ lens: DeskCameraLens, onFrame: @escaping @Sendable (DeskCameraFrame) -> Void) async throws {
+            events.withLock { $0.append("open \(lens.rawValue)") }
+            defer { events.withLock { $0.append("close \(lens.rawValue)") } }
+            if let error { throw error }
+            try await Task.sleep(for: .seconds(60))
+        }
+
+        func waitForEvents(count: Int) async throws -> [String] {
+            for _ in 0..<200 where events.withLock({ $0.count }) < count {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            return events.withLock { $0 }
+        }
+    }
+
+    private func makeSettings() throws -> SettingsStore {
+        SettingsStore(defaults: try #require(UserDefaults(suiteName: "DeskCameraViewModelTests.\(UUID().uuidString)")))
+    }
+
+    @Test func streamsOnlyWhileViewed() async throws {
+        let link = FakeLink()
+        let viewModel = DeskCameraViewModel(settings: try makeSettings(), link: link)
+        #expect(viewModel.status == .off)
+
+        viewModel.beginViewing()
+        #expect(viewModel.status == .connecting)
+        #expect(try await link.waitForEvents(count: 1) == ["open main"])
+
+        viewModel.endViewing()
+        #expect(viewModel.status == .off)
+        #expect(try await link.waitForEvents(count: 2) == ["open main", "close main"])
+    }
+
+    @Test func closesOneCameraBeforeOpeningTheOther() async throws {
+        let settings = try makeSettings()
+        let link = FakeLink()
+        let viewModel = DeskCameraViewModel(settings: settings, link: link)
+
+        viewModel.beginViewing()
+        _ = try await link.waitForEvents(count: 1)
+        viewModel.select(.ultrawide)
+
+        #expect(settings.deskCameraLens == .ultrawide)
+        #expect(try await link.waitForEvents(count: 3) == ["open main", "close main", "open ultrawide"])
+        viewModel.endViewing()
+    }
+
+    @Test func reportsWhyTheCameraFailed() async throws {
+        let link = FakeLink(error: .phoneNotAuthorised)
+        let viewModel = DeskCameraViewModel(settings: try makeSettings(), link: link)
+
+        viewModel.beginViewing()
+        _ = try await link.waitForEvents(count: 2)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(viewModel.status == .failed(.phoneNotAuthorised))
+        viewModel.endViewing()
+    }
+
+    @Test func rotatesBackToTheStart() throws {
+        let settings = try makeSettings()
+        let viewModel = DeskCameraViewModel(settings: settings, link: FakeLink())
+
+        let turns = (0..<4).map { _ in
+            viewModel.rotate()
+            return settings.deskCameraQuarterTurns
+        }
+        #expect(turns == [1, 2, 3, 0])
+    }
+}

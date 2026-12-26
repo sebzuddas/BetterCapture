@@ -50,11 +50,9 @@ final class UpdaterService {
     // MARK: - Initialization
 
     init() {
-        let hasValidKey = Bundle.main
-            .infoDictionary?["SUPublicEDKey"] as? String != "SPARKLE_PUBLIC_KEY"
-
+        // Never started in this fork, since an update would replace it with the original app
         controller = SPUStandardUpdaterController(
-            startingUpdater: hasValidKey,
+            startingUpdater: false,
             updaterDelegate: nil,
             userDriverDelegate: nil
         )

@@ -11,6 +11,7 @@ import ScreenCaptureKit
 /// The main menu bar interface for BetterCapture
 struct MenuBarView: View {
     @Bindable var viewModel: RecorderViewModel
+    let deskCamera: DeskCameraViewModel
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismiss) private var dismiss
     @State private var currentPreview: NSImage?
@@ -19,6 +20,10 @@ struct MenuBarView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            DeskCameraSection(viewModel: deskCamera)
+
+            MenuBarDivider()
+
             // Permission status banner (only when idle)
             if !isRecording,
                viewModel.permissionService.screenRecordingState != .granted ||
@@ -429,5 +434,6 @@ struct PermissionRow: View {
 // MARK: - Preview
 
 #Preview {
-    MenuBarView(viewModel: RecorderViewModel())
+    let viewModel = RecorderViewModel()
+    MenuBarView(viewModel: viewModel, deskCamera: DeskCameraViewModel(settings: viewModel.settings))
 }

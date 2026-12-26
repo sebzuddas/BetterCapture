@@ -21,6 +21,7 @@ import OSLog
 final class AppDelegate: NSObject, NSApplicationDelegate {
 
     let viewModel = RecorderViewModel()
+    private(set) lazy var deskCamera = DeskCameraViewModel(settings: viewModel.settings)
 
     private var compactBadge: CompactBadgeCoordinator?
 
