@@ -138,6 +138,11 @@ final class ControlCommandHandler {
         guard session.state == .recording else {
             throw ControlError(code: .notRecording, message: "Recording \(session.id) isn't running.")
         }
+        guard session.allowsPause else {
+            throw ControlError(
+                code: .notRecording,
+                message: "Recording \(session.id) can't be paused while the desk camera records too.")
+        }
         session.pause()
         return session.info
     }

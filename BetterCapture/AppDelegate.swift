@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         audioLevelMonitor: viewModel.audioLevelMonitor,
         permissionService: viewModel.permissionService
     )
+    private(set) lazy var deskCameraPair = DeskCameraPairViewModel(screen: viewModel, desk: deskCamera)
 
     private var compactBadge: CompactBadgeCoordinator?
 

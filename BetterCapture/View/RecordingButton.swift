@@ -11,6 +11,8 @@ import SwiftUI
 struct RecordingButton: View {
     let duration: String
     let isPaused: Bool
+    var title = "Stop Recording"
+    var showsPause = true
     let pauseAction: () -> Void
     let action: () -> Void
     @State private var isHovered = false
@@ -18,29 +20,31 @@ struct RecordingButton: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Button(
-                isPaused ? "Resume recording" : "Pause recording",
-                systemImage: isPaused ? "play.fill" : "pause.fill",
-                action: pauseAction
-            )
-            .labelStyle(.iconOnly)
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(isPaused ? Color.orange : Color.primary)
-            .frame(width: 28, height: 28)
-            .background(
-                isPaused
-                    ? Color.orange.opacity(isPauseHovered ? 0.2 : 0.12)
-                    : Color.gray.opacity(isPauseHovered ? 0.2 : 0.12),
-                in: .circle
-            )
-            .contentShape(.circle)
-            .buttonStyle(.plain)
-            .padding(.leading, 12)
-            .padding(.trailing, 6)
-            .onHover { hovering in
-                isPauseHovered = hovering
+            if showsPause {
+                Button(
+                    isPaused ? "Resume recording" : "Pause recording",
+                    systemImage: isPaused ? "play.fill" : "pause.fill",
+                    action: pauseAction
+                )
+                .labelStyle(.iconOnly)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(isPaused ? Color.orange : Color.primary)
+                .frame(width: 28, height: 28)
+                .background(
+                    isPaused
+                        ? Color.orange.opacity(isPauseHovered ? 0.2 : 0.12)
+                        : Color.gray.opacity(isPauseHovered ? 0.2 : 0.12),
+                    in: .circle
+                )
+                .contentShape(.circle)
+                .buttonStyle(.plain)
+                .padding(.leading, 12)
+                .padding(.trailing, 6)
+                .onHover { hovering in
+                    isPauseHovered = hovering
+                }
+                .help(isPaused ? "Resume recording" : "Pause recording")
             }
-            .help(isPaused ? "Resume recording" : "Pause recording")
 
             Button(action: action) {
                 HStack(spacing: 8) {
@@ -54,11 +58,11 @@ struct RecordingButton: View {
                             .foregroundStyle(.red.opacity(0.8))
                     }
 
-                    Text(isPaused ? "Paused" : "Stop Recording")
+                    Text(isPaused ? "Paused" : title)
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(isPaused ? Color.orange : Color.primary)
                 }
-                .padding(.leading, 2)
+                .padding(.leading, showsPause ? 2 : 12)
                 .padding(.trailing, 12)
                 .padding(.vertical, 6)
                 .contentShape(.rect)

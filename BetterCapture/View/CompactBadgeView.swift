@@ -139,6 +139,7 @@ private struct CompactBadgeRecordingControls: View {
                 systemImage: viewModel.isPaused ? "play.circle" : "pause.circle"
             )
         }
+        .disabled(!viewModel.canTogglePause)
 
         CompactBadgeAudioTiles(viewModel: viewModel)
     }

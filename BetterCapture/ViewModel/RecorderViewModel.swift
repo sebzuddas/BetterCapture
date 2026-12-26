@@ -61,6 +61,22 @@ final class RecorderViewModel {
         state == .paused
     }
 
+    /// Turned off while a desk recording has to stay lined up with this one
+    var allowsPause = true {
+        didSet { currentSession?.allowsPause = allowsPause }
+    }
+
+    /// Whether the pause button is of use. A paused recording can always be resumed.
+    var canTogglePause: Bool {
+        allowsPause || isPaused
+    }
+
+    /// The current recording's file and the host time at which it begins, once it has
+    var fileStart: (url: URL, hostTime: Double)? {
+        guard let url = currentSession?.outputURL, let time = currentSession?.fileStartTime else { return nil }
+        return (url, time)
+    }
+
     var canStartRecording: Bool {
         selectedContentFilter != nil && state == .idle
     }
@@ -176,6 +192,7 @@ final class RecorderViewModel {
     }
 
     private func pauseRecording() {
+        guard allowsPause else { return }
         currentSession?.pause()
         updateRecordingDuration()
     }
@@ -281,6 +298,7 @@ final class RecorderViewModel {
             notificationService: notificationService,
             audioLevelMeter: audioLevelMonitor.meter
         )
+        session.allowsPause = allowsPause
         currentSession = session
         lastError = nil
         recordingDuration = 0

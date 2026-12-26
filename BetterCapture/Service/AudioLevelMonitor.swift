@@ -5,6 +5,7 @@
 
 import AVFoundation
 import Observation
+import Synchronization
 
 /// Provides the live levels shown by the sound indicators.
 ///
@@ -88,6 +89,7 @@ final class AudioLevelMonitor {
     /// Stops the idle sources, so they are released before the recording opens the devices
     func recordingWillStart() async {
         isRecording = true
+        meter.isFedByScreenRecording.store(settings.captureMicrophone, ordering: .relaxed)
         updateSources()
         await updateTask?.value
     }
@@ -95,6 +97,7 @@ final class AudioLevelMonitor {
     /// Resumes the idle sources if a view is still showing the indicators
     func recordingDidStop() {
         isRecording = false
+        meter.isFedByScreenRecording.store(false, ordering: .relaxed)
         updateSources()
     }
 

@@ -122,6 +122,14 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
     // Lock for thread-safe access to writer state
     let lock = OSAllocatedUnfairLock()
 
+    /// The host time at which the file would begin if nothing had been paused, in seconds,
+    /// or `nil` before the first sample
+    var fileStartTime: Double? {
+        lock.withLockUnchecked {
+            sessionAnchor.isNumeric ? (sessionAnchor + totalPausedDuration).seconds : nil
+        }
+    }
+
     // MARK: - Setup
 
     /// Prepares the asset writer for recording

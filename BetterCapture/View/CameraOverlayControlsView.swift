@@ -72,6 +72,7 @@ private struct CameraOverlayRecordingControls: View {
                     systemImage: viewModel.isPaused ? "play.circle" : "pause.circle"
                 )
             }
+            .disabled(!viewModel.canTogglePause)
         }
         .buttonStyle(CompactBadgeButtonStyle())
         .padding(4)

@@ -145,7 +145,6 @@ final class CompactBadgeCoordinator: NSObject, NSWindowDelegate {
         let recordingDuration = viewModel.recordingDuration
         let isDeskRecording = deskCamera.isRecording
         let deskText = deskCamera.formattedRecordingDuration
-        let deskDuration = deskCamera.recordingDuration / .seconds(1)
 
         guard let button = statusItem?.button else { return }
 
@@ -153,10 +152,12 @@ final class CompactBadgeCoordinator: NSObject, NSWindowDelegate {
             let configuration = NSImage.SymbolConfiguration(paletteColors: [.systemOrange])
             button.image = NSImage(systemSymbolName: "pause.fill", accessibilityDescription: "Paused")?
                 .withSymbolConfiguration(configuration)
+        } else if isRecording, isDeskRecording {
+            button.image = MenuBarTimerImage.make([.screen(formattedDuration), .desk(deskText)])
         } else if isRecording {
             button.image = MenuBarTimerImage.make(text: formattedDuration, recordingDuration: recordingDuration)
         } else if isDeskRecording {
-            button.image = MenuBarTimerImage.make(text: deskText, recordingDuration: deskDuration)
+            button.image = MenuBarTimerImage.make([.desk(deskText)])
         } else {
             button.image = NSImage(systemSymbolName: "record.circle", accessibilityDescription: "BetterCapture")
         }

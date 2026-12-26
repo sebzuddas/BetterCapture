@@ -33,6 +33,13 @@ final class RecordingSession {
     private(set) var error: Error?
     /// Whether Presenter Overlay is currently active (camera composited into stream)
     private(set) var isPresenterOverlayActive = false
+    /// Turned off while a desk recording has to stay lined up with this one
+    var allowsPause = true
+
+    /// See ``AssetWriter/fileStartTime``
+    var fileStartTime: Double? {
+        assetWriter.fileStartTime
+    }
 
     /// Recorded time so far, excluding time spent paused
     var duration: TimeInterval {
@@ -197,7 +204,7 @@ final class RecordingSession {
     }
 
     func pause() {
-        guard state == .recording else { return }
+        guard state == .recording, allowsPause else { return }
         clock.pause()
         assetWriter.pause()
         state = .paused

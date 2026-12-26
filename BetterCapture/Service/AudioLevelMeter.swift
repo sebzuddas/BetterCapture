@@ -30,6 +30,9 @@ nonisolated final class AudioLevelMeter: Sendable {
 
     private let sources = Mutex(Sources())
 
+    /// Whether a screen recording currently delivers the microphone's sound
+    let isFedByScreenRecording = Atomic(false)
+
     /// Analyzes a buffer, called on the capture queue
     func ingest(_ sampleBuffer: CMSampleBuffer, from source: AudioSource) {
         if source == .microphone {

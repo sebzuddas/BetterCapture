@@ -29,6 +29,13 @@ final class DeskCameraViewModel {
     /// Recorded time so far
     private(set) var recordingDuration = Duration.zero
 
+    /// The current recording's file and the host time at which it begins, once it has
+    var fileStart: (url: URL, hostTime: Double)? {
+        recorder.withLock { recorder in
+            recorder.flatMap { recorder in recorder.fileStartTime.map { (recorder.url, $0) } }
+        }
+    }
+
     var canStartRecording: Bool {
         status == .live && !isRecording
     }
@@ -190,7 +197,10 @@ final class DeskCameraViewModel {
         let meter = audioLevelMonitor.meter
         let microphone = MicrophoneLevelSource { sound, hostTime in
             recorder.append(sound, at: hostTime)
-            meter.ingest(sound, from: .microphone)
+            // A screen recording already feeds the meter with the same microphone
+            if !meter.isFedByScreenRecording.load(ordering: .relaxed) {
+                meter.ingest(sound, from: .microphone)
+            }
         }
         self.microphone = microphone
 

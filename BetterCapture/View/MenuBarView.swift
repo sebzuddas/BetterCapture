@@ -12,6 +12,7 @@ import ScreenCaptureKit
 struct MenuBarView: View {
     @Bindable var viewModel: RecorderViewModel
     let deskCamera: DeskCameraViewModel
+    let deskCameraPair: DeskCameraPairViewModel
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismiss) private var dismiss
     @State private var currentPreview: NSImage?
@@ -21,6 +22,8 @@ struct MenuBarView: View {
     var body: some View {
         VStack(spacing: 0) {
             DeskCameraSection(viewModel: deskCamera)
+
+            DeskCameraPairButton(viewModel: deskCameraPair) { dismiss() }
 
             MenuBarDivider()
 
@@ -42,6 +45,8 @@ struct MenuBarView: View {
                 RecordingButton(
                     duration: viewModel.formattedDuration,
                     isPaused: viewModel.isPaused,
+                    title: deskCamera.isRecording ? "Stop Screen Recording" : "Stop Recording",
+                    showsPause: viewModel.canTogglePause,
                     pauseAction: { viewModel.togglePause() },
                     action: {
                         Task {
@@ -437,10 +442,15 @@ struct PermissionRow: View {
 
 #Preview {
     let viewModel = RecorderViewModel()
-    MenuBarView(viewModel: viewModel, deskCamera: DeskCameraViewModel(
+    let deskCamera = DeskCameraViewModel(
         settings: viewModel.settings,
         notificationService: viewModel.notificationService,
         audioLevelMonitor: viewModel.audioLevelMonitor,
         permissionService: viewModel.permissionService
-    ))
+    )
+    MenuBarView(
+        viewModel: viewModel,
+        deskCamera: deskCamera,
+        deskCameraPair: DeskCameraPairViewModel(screen: viewModel, desk: deskCamera)
+    )
 }

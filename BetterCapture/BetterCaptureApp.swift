@@ -26,7 +26,11 @@ struct BetterCaptureApp: App {
         // Using .window style to support custom toggle switches.
         // The compact layout uses its own status item, see ``CompactBadgeCoordinator``
         MenuBarExtra(isInserted: .constant(viewModel.settings.layoutMode == .comfortable)) {
-            MenuBarView(viewModel: viewModel, deskCamera: appDelegate.deskCamera)
+            MenuBarView(
+                viewModel: viewModel,
+                deskCamera: appDelegate.deskCamera,
+                deskCameraPair: appDelegate.deskCameraPair
+            )
                 .task {
                     await viewModel.requestPermissionsOnLaunch()
                 }
@@ -61,6 +65,10 @@ struct MenuBarLabel: View {
         if viewModel.isPaused {
             Label("Paused", systemImage: "pause.fill")
                 .foregroundStyle(.orange)
+        } else if viewModel.isRecording, deskCamera.isRecording {
+            Image(nsImage: MenuBarTimerImage.make([
+                .screen(viewModel.formattedDuration), .desk(deskCamera.formattedRecordingDuration)
+            ]))
         } else if viewModel.isRecording {
             // Render the duration into a fixed-size image so the
             // NSStatusItem never recalculates its width on each tick.
@@ -69,10 +77,7 @@ struct MenuBarLabel: View {
                 recordingDuration: viewModel.recordingDuration
             ))
         } else if deskCamera.isRecording {
-            Image(nsImage: MenuBarTimerImage.make(
-                text: deskCamera.formattedRecordingDuration,
-                recordingDuration: deskCamera.recordingDuration / .seconds(1)
-            ))
+            Image(nsImage: MenuBarTimerImage.make([.desk(deskCamera.formattedRecordingDuration)]))
         } else {
             Image(systemName: "record.circle")
         }

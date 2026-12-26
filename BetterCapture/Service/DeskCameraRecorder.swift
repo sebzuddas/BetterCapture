@@ -71,6 +71,13 @@ nonisolated final class DeskCameraRecorder: Sendable {
         (events, eventContinuation) = AsyncStream.makeStream()
     }
 
+    /// The host time at which the file begins, in seconds, or `nil` before the first frame
+    var fileStartTime: Double? {
+        state.withLock { state in
+            state.startTime.map { $0.seconds + state.clockOffset - videoDelay }
+        }
+    }
+
     /// Adds a frame. The recording begins with the first key frame, once there is sound to go with it.
     /// - Parameter clockOffset: See ``DeskCameraClock/offset``
     func append(_ frame: DeskCameraFrame, clockOffset: Double = 0) {
