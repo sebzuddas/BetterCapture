@@ -74,6 +74,19 @@ Cameras reported by `scrcpy --list-camera-sizes`:
 5. Run one machine learning feature on the phone: detecting when hands are in view.
 6. See the Mac microphone's level and frequency content clearly in the menu, with dB markers.
 
+### Requested after using v1
+v1 is `0003-desk-camera.md`. A 2x zoom button was added to it afterwards.
+
+Desk camera:
+- N1. Zoom to a chosen area: drag a rectangle on the live view in the menu, and the camera zooms to it.
+- N2. Flashlight: a button that turns the phone's torch on and off.
+- N3. The popup shown after selecting content shows the screen and phone previews side by side, instead of one above the other.
+
+Screen recordings:
+- N4. Highlight mouse clicks.
+- N5. Change the mouse pointer's size and design.
+- N4 and N5 affect only the recorded video. The pointer on the user's own screen stays as it is.
+
 ### Not planned yet
 
 ArUco markers, desk calibration, gesture control, automatic start and stop, editing or combining videos, cloud upload, wireless use, app store release. Don't build these or add placeholder code for them.
