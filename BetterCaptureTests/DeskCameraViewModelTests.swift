@@ -24,7 +24,7 @@ struct DeskCameraViewModelTests {
             _ options: DeskCameraOptions,
             onFrame: @escaping @Sendable (DeskCameraFrame) -> Void
         ) async throws {
-            let name = options.lens.rawValue + (options.isZoomed ? " 2x" : "") + (options.isTorchOn ? " light" : "")
+            let name = options.lens.rawValue + (options.zoomArea.map { $0 == .init() ? " 2x" : " 2x moved" } ?? "") + (options.isTorchOn ? " light" : "")
             events.withLock { $0.append("open \(name)") }
             defer { events.withLock { $0.append("close \(name)") } }
             if let error { throw error }
@@ -92,6 +92,16 @@ struct DeskCameraViewModelTests {
         viewModel.setTorchOn(true)
         #expect(try await link.waitForEvents(count: 5).suffix(2) == ["close main 2x", "open main 2x light"])
         viewModel.endViewing()
+    }
+
+    @Test func movesTheZoomOnlyWhenZoomedAndLive() throws {
+        let settings = try makeSettings()
+        let viewModel = makeViewModel(settings: settings, link: FakeLink())
+        settings.isDeskCameraZoomed = true
+
+        #expect(!viewModel.canMoveZoom)
+        viewModel.moveZoom(to: DeskCameraZoomArea(x: 0, y: 0))
+        #expect(settings.deskCameraZoomArea == DeskCameraZoomArea())
     }
 
     @Test func reportsWhyTheCameraFailed() async throws {

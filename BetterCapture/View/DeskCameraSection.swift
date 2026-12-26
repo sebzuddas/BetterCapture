@@ -25,7 +25,7 @@ struct DeskCameraSection: View {
                         .labelStyle(.iconOnly)
                         .help("Turn on the phone's light")
                     Toggle("2x", isOn: zoom)
-                        .help("Zoom in to 2x")
+                        .help("Zoom in to 2x. Drag the picture to move the zoom")
                 }
                 .toggleStyle(.button)
                 .controlSize(.small)
@@ -52,7 +52,7 @@ struct DeskCameraSection: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 4)
 
-            DeskCameraPicture(viewModel: viewModel)
+            DeskCameraPicture(viewModel: viewModel, isZoomMovable: true)
 
             DeskCameraModePicker(settings: settings)
                 .disabled(viewModel.isRecording)
@@ -123,6 +123,12 @@ struct DeskCameraRecordButton: View {
 /// The live picture across the menu's full width, with the camera's status on top while it isn't live
 struct DeskCameraPicture: View {
     let viewModel: DeskCameraViewModel
+    /// Whether dragging the picture moves the zoom
+    var isZoomMovable = false
+
+    /// How far a drag has shifted the picture, as a share of its size.
+    /// Stays until the camera shows the new area.
+    @State private var shift = CGSize.zero
 
     private var aspectRatio: CGFloat {
         viewModel.settings.deskCameraQuarterTurns.isMultiple(of: 2) ? 16 / 9 : 9 / 16
@@ -133,8 +139,22 @@ struct DeskCameraPicture: View {
             preview: viewModel.preview,
             quarterTurns: viewModel.settings.deskCameraQuarterTurns
         )
+        .visualEffect { [shift] content, geometry in
+            content.offset(x: shift.width * geometry.size.width, y: shift.height * geometry.size.height)
+        }
         .aspectRatio(aspectRatio, contentMode: .fit)
         .background(.black)
+        .clipped()
+        .overlay {
+            if isZoomMovable, viewModel.canMoveZoom {
+                DeskCameraZoomDragArea(viewModel: viewModel, shift: $shift)
+            }
+        }
+        .onChange(of: viewModel.status) {
+            if viewModel.status != .connecting {
+                shift = .zero
+            }
+        }
         .overlay {
             switch viewModel.status {
             case .off, .live:

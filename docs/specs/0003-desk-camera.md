@@ -61,10 +61,10 @@ Checked against the real phone in step 1.
 
 ```bash
 adb push "$(brew --prefix)/share/scrcpy/scrcpy-server" /data/local/tmp/bettercapture-scrcpy-server.jar
-adb forward tcp:27200 localabstract:scrcpy_<SCID>
+adb forward tcp:27200 localabstract:scrcpy
 adb shell CLASSPATH=/data/local/tmp/bettercapture-scrcpy-server.jar \
   app_process / com.genymobile.scrcpy.Server 5.2 \
-  scid=<SCID> tunnel_forward=true audio=0 control=0 \
+  tunnel_forward=true audio=0 control=0 \
   video_source=camera camera_id=0 camera_size=1920x1080 \
   video_bit_rate=16000000 video_codec_options=i-frame-interval:float=.5
 ```
@@ -72,7 +72,8 @@ adb shell CLASSPATH=/data/local/tmp/bettercapture-scrcpy-server.jar \
 - **Keep the command short.** Samsung's encoder setup (`CCodec::customConfigVideoEncoder`) crashes when the server's command line, from `app_process` on, is too long: 253 characters works and 260 crashes. Options that match scrcpy's defaults are therefore left out: `video=true`, `video_codec=h264`, `send_dummy_byte=true`, `send_frame_meta=true`. So is `camera_fps=30`, which this phone delivers anyway.
 - `send_device_meta=false` is left out for the same reason, so a 64-byte device name follows the dummy byte. So is `send_stream_meta=false`, which adds 16 more bytes: the codec's name and the picture's size. Skip all 80.
 - **An interval of `.5` gives a key frame every second.** scrcpy tells the encoder to expect 60 fps while the camera delivers 30, so an interval of 1 gives one every 2 seconds.
-- `<SCID>` is a random 31-bit number written as 8 hex digits, new for each start.
+- `scid` is left out too, so the socket is just called `scrcpy`. With it, the command is too long once zoom and light are both on.
+- **2x zoom** cuts an area out of a larger picture, because scrcpy's `camera_zoom` only zooms in to the centre. The main camera uses `camera_size=3840x2160 crop=1920:1080:<x>:<y>`. The ultrawide can't film in 4K, so it uses `camera_size=2560x1440 crop=1280:720:<x>:<y>` and records in 720p. Cropped frames are timed by a different phone clock, so never compare timestamps between streams.
 - The version argument must exactly match the server file. Read the installed version instead of hard-coding it, and show a clear error if the protocol doesn't behave as expected.
 - The first byte received is a dummy byte. adb accepts connections before the server is ready, so retry until that byte arrives.
 - Each packet then has a 12-byte big-endian header: 8 bytes of flags and timestamp, and 4 bytes of payload size.

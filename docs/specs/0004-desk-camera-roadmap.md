@@ -78,7 +78,7 @@ Cameras reported by `scrcpy --list-camera-sizes`:
 v1 is `0003-desk-camera.md`. A 2x zoom button was added to it afterwards.
 
 Desk camera:
-- N1. Zoom to a chosen area: drag a rectangle on the live view in the menu, and the camera zooms to it.
+- N1. (Done) Zoom to a chosen area: with 2x on, drag the live view in the menu to move the zoom.
 - N2. (Done) Flashlight: a button that turns the phone's torch on and off.
 - N3. (Done) The popup shown after selecting content shows the screen and phone previews side by side, instead of one above the other.
 

@@ -35,7 +35,6 @@ nonisolated struct DeskCameraScrcpyLink: DeskCameraLink {
         let phone = try await DeskCameraTools.connectedPhone()
         let command = DeskCameraScrcpyCommand(
             version: version,
-            connectionID: DeskCameraScrcpyCommand.makeConnectionID(),
             options: options
         )
 
@@ -45,7 +44,7 @@ nonisolated struct DeskCameraScrcpyLink: DeskCameraLink {
             DeskCameraTools.scrcpyServer.path(percentEncoded: false), DeskCameraScrcpyCommand.serverPathOnPhone
         ])
         let forwarded = try await DeskCameraTools.run(adb, [
-            "-s", phone, "forward", "tcp:\(Self.port)", "localabstract:scrcpy_00\(command.connectionID)"
+            "-s", phone, "forward", "tcp:\(Self.port)", "localabstract:\(DeskCameraScrcpyCommand.socketName)"
         ])
         guard pushed.succeeded, forwarded.succeeded else {
             logger.error("adb failed: \(pushed.output) \(forwarded.output)")
@@ -65,7 +64,9 @@ nonisolated struct DeskCameraScrcpyLink: DeskCameraLink {
         // Cleaning up has to finish even when this task was cancelled, or the camera stays in use
         await Task {
             // Left alone, the server takes over a second to notice that nobody is listening
-            _ = try? await DeskCameraTools.run(adb, ["-s", phone, "shell", "pkill", "-f", "scid=\(command.connectionID)"])
+            _ = try? await DeskCameraTools.run(adb, [
+                "-s", phone, "shell", "pkill", "-f", DeskCameraScrcpyCommand.processPattern
+            ])
             await server.stop()
             _ = try? await DeskCameraTools.run(adb, ["-s", phone, "forward", "--remove", "tcp:\(Self.port)"])
         }.value

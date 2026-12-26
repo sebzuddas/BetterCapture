@@ -38,9 +38,20 @@ struct DeskCameraToolsTests {
     @Test(arguments: DeskCameraLens.allCases)
     func keepsServerCommandShort(lens: DeskCameraLens) {
         let command = DeskCameraScrcpyCommand(
-            version: "5.2", connectionID: DeskCameraScrcpyCommand.makeConnectionID(),
-            options: DeskCameraOptions(lens: lens, isZoomed: true, isTorchOn: true))
+            version: "5.2",
+            options: DeskCameraOptions(lens: lens, zoomArea: DeskCameraZoomArea(x: 1, y: 1), isTorchOn: true))
         #expect(command.serverCommand.joined(separator: " ").count <= 253)
+    }
+
+    @Test(arguments: [
+        (DeskCameraLens.main, DeskCameraZoomArea(), "camera_size=3840x2160", "crop=1920:1080:960:540"),
+        (.main, DeskCameraZoomArea(x: 0, y: 1), "camera_size=3840x2160", "crop=1920:1080:0:1080"),
+        (.ultrawide, DeskCameraZoomArea(x: 1, y: 0.2511), "camera_size=2560x1440", "crop=1280:720:1280:180")
+    ])
+    func cutsOutTheZoomArea(lens: DeskCameraLens, area: DeskCameraZoomArea, size: String, crop: String) {
+        let command = DeskCameraScrcpyCommand(version: "5.2", options: DeskCameraOptions(lens: lens, zoomArea: area))
+        #expect(command.serverCommand.contains(size))
+        #expect(command.serverCommand.contains(crop))
     }
 
     @Test func recognisesBusyCamera() {

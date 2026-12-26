@@ -33,6 +33,23 @@ extension SettingsStore {
         }
     }
 
+    /// The part of the picture that the desk camera's 2x zoom shows
+    var deskCameraZoomArea: DeskCameraZoomArea {
+        get {
+            access(keyPath: \.deskCameraZoomArea)
+            return DeskCameraZoomArea(
+                x: defaults.object(forKey: "deskCameraZoomX") as? Double ?? 0.5,
+                y: defaults.object(forKey: "deskCameraZoomY") as? Double ?? 0.5
+            )
+        }
+        set {
+            withMutation(keyPath: \.deskCameraZoomArea) {
+                defaults.set(newValue.x, forKey: "deskCameraZoomX")
+                defaults.set(newValue.y, forKey: "deskCameraZoomY")
+            }
+        }
+    }
+
     var deskCameraMode: DeskCameraMode {
         get {
             access(keyPath: \.deskCameraMode)

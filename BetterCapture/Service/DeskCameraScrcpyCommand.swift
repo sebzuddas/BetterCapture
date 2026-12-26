@@ -9,10 +9,14 @@ import Foundation
 nonisolated struct DeskCameraScrcpyCommand {
 
     static let serverPathOnPhone = "/data/local/tmp/bettercapture-scrcpy-server.jar"
+    /// The socket's name when the command has no `scid`, which would make it too long.
+    /// scrcpy's own windows always have one.
+    static let socketName = "scrcpy"
+    /// Finds this app's server on the phone, but not scrcpy's own, which spells out `false`.
+    /// The brackets keep the pattern from finding the shell that runs it.
+    static let processPattern = "'[s]crcpy.Server .* audio=0'"
 
     let version: String
-    /// Tells connections apart, as 6 hex digits
-    let connectionID: String
     let options: DeskCameraOptions
 
     /// The arguments for `adb shell`
@@ -27,22 +31,33 @@ nonisolated struct DeskCameraScrcpyCommand {
     var serverCommand: [String] {
         [
             "app_process", "/", "com.genymobile.scrcpy.Server", version,
-            "scid=\(connectionID)",
             "tunnel_forward=true",
             "audio=0",
             "control=0",
             "video_source=camera",
             "camera_id=\(options.lens.cameraID)",
-            "camera_size=1920x1080",
+            "camera_size=\(cameraSize)",
             "video_bit_rate=16000000",
             // Half of the wanted second, because scrcpy tells the encoder to expect
             // twice the frame rate the camera delivers
             "video_codec_options=i-frame-interval:float=.5"
-        ] + (options.isZoomed ? ["camera_zoom=2"] : []) + (options.isTorchOn ? ["camera_torch=true"] : [])
+        ] + crop + (options.isTorchOn ? ["camera_torch=true"] : [])
     }
 
-    static func makeConnectionID() -> String {
-        let hex = String(UInt32.random(in: 1...0xFF_FFFF), radix: 16)
-        return String(repeating: "0", count: 6 - hex.count) + hex
+    private var cameraSize: String {
+        guard options.zoomArea != nil else { return "1920x1080" }
+        let size = options.lens.zoomSourceSize
+        return "\(size.width)x\(size.height)"
+    }
+
+    /// Zooms by cutting an area out of a larger picture, because `camera_zoom` only zooms in to the centre
+    private var crop: [String] {
+        guard let area = options.zoomArea else { return [] }
+        let size = options.lens.zoomSourceSize
+        let (width, height) = (size.width / 2, size.height / 2)
+        // Video needs even positions
+        let x = Int(area.x * Double(width) / 2) * 2
+        let y = Int(area.y * Double(height) / 2) * 2
+        return ["crop=\(width):\(height):\(x):\(y)"]
     }
 }

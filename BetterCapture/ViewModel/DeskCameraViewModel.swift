@@ -144,6 +144,17 @@ final class DeskCameraViewModel {
         updateStream()
     }
 
+    /// Whether dragging the picture moves the zoom
+    var canMoveZoom: Bool {
+        settings.isDeskCameraZoomed && status == .live && !isRecording
+    }
+
+    func moveZoom(to area: DeskCameraZoomArea) {
+        guard canMoveZoom else { return }
+        settings.deskCameraZoomArea = area
+        updateStream()
+    }
+
     func setTorchOn(_ isOn: Bool) {
         guard !isRecording else { return }
         isTorchOn = isOn
@@ -307,7 +318,7 @@ final class DeskCameraViewModel {
     private func updateStream() {
         let options = viewerCount > 0 || isRecording ? DeskCameraOptions(
             lens: settings.deskCameraLens,
-            isZoomed: settings.isDeskCameraZoomed,
+            zoomArea: settings.isDeskCameraZoomed ? settings.deskCameraZoomArea : nil,
             isTorchOn: isTorchOn
         ) : nil
         guard options != streamingOptions else { return }
