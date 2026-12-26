@@ -13,24 +13,28 @@ import SwiftUI
 struct RecordingOverlayView: View {
     let viewModel: RecorderViewModel
     let deskCameraPair: DeskCameraPairViewModel?
-    let onHeightChange: (CGFloat) -> Void
+    let onSizeChange: (CGSize) -> Void
     let onDismiss: () -> Void
 
     @State private var currentPreview: NSImage?
 
     var body: some View {
         VStack(spacing: 0) {
-            previewArea
-            if let desk = deskCameraPair?.desk, desk.isPhoneAvailable {
-                DeskCameraPicture(viewModel: desk)
-                    .frame(height: 160)
+            HStack(spacing: 10) {
+                previewArea
+                if let desk = deskCameraPair?.desk, desk.isPhoneAvailable {
+                    DeskCameraPicture(viewModel: desk)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 160)
+                }
             }
             buttonRow
         }
         .padding(10)
         .padding(.top, 4)
+        .frame(width: deskCameraPair?.desk.isPhoneAvailable == true ? 550 : 280)
         .fixedSize(horizontal: false, vertical: true)
-        .onGeometryChange(for: CGFloat.self, of: \.size.height, action: onHeightChange)
+        .onGeometryChange(for: CGSize.self, of: \.size, action: onSizeChange)
         .onChange(of: viewModel.previewService.previewImage) { _, newImage in
             currentPreview = newImage
         }
@@ -84,29 +88,30 @@ struct RecordingOverlayView: View {
         VStack(spacing: 6) {
             let offersDesk = deskCameraPair?.desk.isPhoneAvailable == true
 
-            Button(offersDesk ? "Record Screen" : "Start Recording", systemImage: "record.circle") {
-                Task {
-                    await viewModel.startRecording()
+            HStack(spacing: 6) {
+                Button(offersDesk ? "Record Screen" : "Start Recording", systemImage: "record.circle") {
+                    Task {
+                        await viewModel.startRecording()
+                    }
+                }
+
+                if let deskCameraPair, offersDesk, !deskCameraPair.desk.isRecording {
+                    Group {
+                        Button(deskCameraPair.desk.recordTitle, systemImage: "web.camera") {
+                            deskCameraPair.desk.startRecording()
+                            onDismiss()
+                        }
+
+                        Button("Record Both", systemImage: "record.circle") {
+                            Task {
+                                await deskCameraPair.startBoth()
+                            }
+                        }
+                    }
+                    .disabled(!deskCameraPair.desk.canStartRecording)
                 }
             }
             .buttonStyle(OverlayButtonStyle(labelColor: .green, weight: .semibold))
-
-            if let deskCameraPair, offersDesk, !deskCameraPair.desk.isRecording {
-                Group {
-                    Button(deskCameraPair.desk.recordTitle, systemImage: "web.camera") {
-                        deskCameraPair.desk.startRecording()
-                        onDismiss()
-                    }
-
-                    Button("Record Both", systemImage: "record.circle") {
-                        Task {
-                            await deskCameraPair.startBoth()
-                        }
-                    }
-                }
-                .buttonStyle(OverlayButtonStyle(labelColor: .green, weight: .semibold))
-                .disabled(!deskCameraPair.desk.canStartRecording)
-            }
 
             Button("Dismiss") {
                 onDismiss()
@@ -128,6 +133,9 @@ private struct OverlayButtonStyle: ButtonStyle {
         configuration.label
             .font(.system(size: 13, weight: weight))
             .foregroundStyle(configuration.isPressed ? labelColor.opacity(0.6) : labelColor)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .padding(.horizontal, 8)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 7)
             .background(

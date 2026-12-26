@@ -83,7 +83,7 @@ final class RecordingOverlayCoordinator {
         let hostingView = NSHostingView(rootView: RecordingOverlayView(
             viewModel: viewModel,
             deskCameraPair: deskCameraPair,
-            onHeightChange: { [weak self] in self?.resize(toHeight: $0) },
+            onSizeChange: { [weak self] in self?.resize(to: $0) },
             onDismiss: { self.dismiss() }
         ))
         hostingView.frame = visualEffect.bounds
@@ -125,11 +125,15 @@ final class RecordingOverlayCoordinator {
     // MARK: - Positioning
 
     /// Fits the panel to its content, which changes with the phone's connection
-    private func resize(toHeight height: CGFloat) {
+    private func resize(to size: CGSize) {
         guard let panel else { return }
         var frame = panel.frame
-        frame.origin.y = frame.maxY - height
-        frame.size.height = height
+        frame.origin.x = frame.midX - size.width / 2
+        frame.origin.y = frame.maxY - size.height
+        frame.size = size
+        if let screen = panel.screen?.frame {
+            frame.origin.x = max(screen.minX, min(frame.minX, screen.maxX - size.width))
+        }
         panel.setFrame(frame, display: true)
     }
 
