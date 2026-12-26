@@ -32,7 +32,7 @@ struct DeskCameraRecorderTests {
         let recorder = DeskCameraRecorder(url: url, quarterTurns: 0)
 
         // Joining in the middle has to wait for the key frame at 30
-        frames.dropFirst(10).forEach(recorder.append)
+        frames.dropFirst(10).forEach { recorder.append($0) }
         #expect(await recorder.finish())
 
         let asset = AVURLAsset(url: url)
@@ -49,7 +49,7 @@ struct DeskCameraRecorderTests {
         // The phone dropped some frames
         frames.removeSubrange(10..<20)
         let recorder = DeskCameraRecorder(url: url, quarterTurns: 0)
-        frames.forEach(recorder.append)
+        frames.forEach { recorder.append($0) }
         #expect(await recorder.finish())
 
         let asset = AVURLAsset(url: url)
@@ -62,7 +62,7 @@ struct DeskCameraRecorderTests {
     @Test func leavesNoFileWithoutKeyFrame() async throws {
         let frames = try DeskCameraFrameFixtures.frames(count: 10)
         let recorder = DeskCameraRecorder(url: url, quarterTurns: 0)
-        frames.dropFirst().forEach(recorder.append)
+        frames.dropFirst().forEach { recorder.append($0) }
         #expect(await recorder.finish() == false)
         #expect(!FileManager.default.fileExists(atPath: url.path(percentEncoded: false)))
     }

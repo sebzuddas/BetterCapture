@@ -32,6 +32,7 @@ final class AudioLevelMonitor {
     @ObservationIgnored private var meteredMicrophoneID: String?
     @ObservationIgnored private var viewerCount = 0
     @ObservationIgnored private var isRecording = false
+    @ObservationIgnored private var isDeskRecording = false
     @ObservationIgnored private var updateTask: Task<Void, Never>?
     @ObservationIgnored private var sampleTask: Task<Void, Never>?
 
@@ -97,6 +98,18 @@ final class AudioLevelMonitor {
         updateSources()
     }
 
+    /// Releases the microphone, because a desk recording feeds ``meter`` with the sound it records
+    func deskRecordingWillStart() async {
+        isDeskRecording = true
+        updateSources()
+        await updateTask?.value
+    }
+
+    func deskRecordingDidStop() {
+        isDeskRecording = false
+        updateSources()
+    }
+
     // MARK: - Sampling
 
     private func startSampling() {
@@ -150,10 +163,11 @@ final class AudioLevelMonitor {
 
     private var desiredSources: IdleSources {
         guard viewerCount > 0, !isRecording else { return .none }
+        let microphone = settings.captureMicrophone && !isDeskRecording
         return IdleSources(
             systemAudio: settings.captureSystemAudio,
-            microphone: settings.captureMicrophone,
-            microphoneID: settings.captureMicrophone ? settings.selectedMicrophoneID : nil
+            microphone: microphone,
+            microphoneID: microphone ? settings.selectedMicrophoneID : nil
         )
     }
 

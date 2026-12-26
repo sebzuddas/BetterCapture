@@ -3,7 +3,7 @@
 //  BetterCapture
 //
 
-import Foundation
+import AVFoundation
 import Observation
 import OSLog
 import Synchronization
@@ -24,6 +24,8 @@ final class DeskCameraViewModel {
 
     private(set) var status = Status.off
     private(set) var isRecording = false
+    /// Whether the running recording lacks the sound it should have
+    private(set) var isMissingSound = false
     /// Recorded time so far
     private(set) var recordingDuration = Duration.zero
 
@@ -44,7 +46,12 @@ final class DeskCameraViewModel {
     let preview = DeskCameraPreview()
 
     @ObservationIgnored private let notificationService: NotificationService
+    @ObservationIgnored private let audioLevelMonitor: AudioLevelMonitor
+    @ObservationIgnored private let permissionService: PermissionService
     @ObservationIgnored private let link: any DeskCameraLink
+    @ObservationIgnored private var microphone: MicrophoneLevelSource?
+    @ObservationIgnored private var microphoneObserver: (any NSObjectProtocol)?
+    @ObservationIgnored private nonisolated let clock = Mutex(DeskCameraClock())
     /// Receives the frames as well while recording
     @ObservationIgnored private nonisolated let recorder = Mutex<DeskCameraRecorder?>(nil)
     @ObservationIgnored private var recordingTask: Task<Void, Never>?
@@ -66,10 +73,14 @@ final class DeskCameraViewModel {
     init(
         settings: SettingsStore,
         notificationService: NotificationService,
+        audioLevelMonitor: AudioLevelMonitor,
+        permissionService: PermissionService,
         link: any DeskCameraLink = DeskCameraScrcpyLink()
     ) {
         self.settings = settings
         self.notificationService = notificationService
+        self.audioLevelMonitor = audioLevelMonitor
+        self.permissionService = permissionService
         self.link = link
     }
 
@@ -109,17 +120,26 @@ final class DeskCameraViewModel {
         _ = settings.startAccessingOutputDirectory()
         let newRecorder = DeskCameraRecorder(
             url: settings.generateDeskCameraOutputURL(),
-            quarterTurns: settings.deskCameraQuarterTurns
+            quarterTurns: settings.deskCameraQuarterTurns,
+            recordsSound: settings.captureMicrophone,
+            videoDelay: settings.deskCameraVideoDelay
         )
         recorder.withLock { $0 = newRecorder }
         isRecording = true
+        isMissingSound = false
         recordingDuration = .zero
+        if settings.captureMicrophone {
+            Task { await startMicrophone(for: newRecorder) }
+        }
 
         recordingTask = Task { [weak self] in
             for await event in newRecorder.events {
                 switch event {
-                case .started:
+                case .started(let hasSound):
                     self?.startTimer()
+                    if self?.settings.captureMicrophone == true, !hasSound {
+                        self?.microphoneWasLost()
+                    }
                 case .failed:
                     await self?.stopRecording(because: .writingFailed)
                 }
@@ -138,6 +158,7 @@ final class DeskCameraViewModel {
         guard let stopped else { return }
 
         timerTask?.cancel()
+        await stopMicrophone()
         let isComplete = await stopped.finish()
         let url = stopped.url
         let fileExists = FileManager.default.fileExists(atPath: url.path(percentEncoded: false))
@@ -153,6 +174,50 @@ final class DeskCameraViewModel {
 
         isRecording = false
         updateStream()
+    }
+
+    // MARK: - Microphone
+
+    private func startMicrophone(for recorder: DeskCameraRecorder) async {
+        await permissionService.requestMicrophonePermission()
+        await audioLevelMonitor.deskRecordingWillStart()
+        // The recording may have been stopped in the meantime
+        guard self.recorder.withLock({ $0 }) === recorder else {
+            audioLevelMonitor.deskRecordingDidStop()
+            return
+        }
+
+        let meter = audioLevelMonitor.meter
+        let microphone = MicrophoneLevelSource { sound, hostTime in
+            recorder.append(sound, at: hostTime)
+            meter.ingest(sound, from: .microphone)
+        }
+        self.microphone = microphone
+
+        let deviceID = settings.selectedMicrophoneID ?? AVCaptureDevice.default(for: .audio)?.uniqueID
+        microphoneObserver = NotificationCenter.default.addObserver(
+            forName: AVCaptureDevice.wasDisconnectedNotification, object: nil, queue: .main
+        ) { [weak self] notification in
+            guard (notification.object as? AVCaptureDevice)?.uniqueID == deviceID else { return }
+            MainActor.assumeIsolated { self?.microphoneWasLost() }
+        }
+        await microphone.start(deviceID: deviceID)
+    }
+
+    private func stopMicrophone() async {
+        if let microphoneObserver {
+            NotificationCenter.default.removeObserver(microphoneObserver)
+            self.microphoneObserver = nil
+        }
+        await microphone?.stop()
+        microphone = nil
+        audioLevelMonitor.deskRecordingDidStop()
+    }
+
+    private func microphoneWasLost() {
+        guard isRecording, !isMissingSound else { return }
+        isMissingSound = true
+        notificationService.sendMicrophoneLostNotification()
     }
 
     private func startTimer() {
@@ -190,6 +255,7 @@ final class DeskCameraViewModel {
     }
 
     private func stream(_ lens: DeskCameraLens) async {
+        clock.withLock { $0 = DeskCameraClock() }
         let (firstFrame, signal) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingOldest(1))
         let liveTask = Task { [weak self] in
             for await _ in firstFrame {
@@ -202,8 +268,13 @@ final class DeskCameraViewModel {
         do {
             try await link.stream(lens) { [preview, weak self] frame in
                 preview.show(frame)
-                self?.recorder.withLock { $0 }?.append(frame)
                 signal.yield()
+                guard let self else { return }
+                let clockOffset = self.clock.withLock { clock in
+                    clock.add(phoneTime: frame.phoneTime.seconds, arrivalTime: frame.arrivalTime.seconds)
+                    return clock.offset ?? 0
+                }
+                self.recorder.withLock { $0 }?.append(frame, clockOffset: clockOffset)
             }
         } catch {
             guard !Task.isCancelled else { return }

@@ -5,26 +5,34 @@
 
 import AVFoundation
 import OSLog
+import Synchronization
 
-/// Captures a microphone outside of a recording, only to meter its level.
+/// Captures a microphone outside of a screen recording, to meter its level or for a desk recording.
 ///
 /// `AVCaptureSession` blocks while starting and stopping, so the session is only touched on
 /// its own serial queue, as Apple recommends. That queue is what makes this type `Sendable`.
 nonisolated final class MicrophoneLevelSource: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate,
     @unchecked Sendable {
 
-    private let meter: AudioLevelMeter
+    /// Receives the sound and when it was captured, on the host clock
+    private let onSound: @Sendable (CMSampleBuffer, CMTime) -> Void
     private let sessionQueue = DispatchQueue(label: "com.bettercapture.microphoneLevelSession")
     private let sampleQueue = DispatchQueue(label: "com.bettercapture.microphoneLevelSamples", qos: .utility)
     private var session: AVCaptureSession?
+    /// The clock the session's timestamps are on, also needed on the sample queue
+    private let sessionClock = Mutex<CMClock?>(nil)
 
     private let logger = Logger(
         subsystem: Bundle.main.bundleIdentifier ?? "BetterCapture",
         category: "MicrophoneLevelSource"
     )
 
-    init(meter: AudioLevelMeter) {
-        self.meter = meter
+    init(onSound: @escaping @Sendable (CMSampleBuffer, CMTime) -> Void) {
+        self.onSound = onSound
+    }
+
+    convenience init(meter: AudioLevelMeter) {
+        self.init { sampleBuffer, _ in meter.ingest(sampleBuffer, from: .microphone) }
     }
 
     /// Starts metering the given device, replacing any running one.
@@ -52,6 +60,7 @@ nonisolated final class MicrophoneLevelSource: NSObject, AVCaptureAudioDataOutpu
                 session.addInput(input)
                 session.addOutput(output)
                 session.startRunning()
+                self.sessionClock.withLock { $0 = session.synchronizationClock }
 
                 self.session = session
                 self.logger.info("Metering microphone \(device.localizedName)")
@@ -75,7 +84,9 @@ nonisolated final class MicrophoneLevelSource: NSObject, AVCaptureAudioDataOutpu
         didOutput sampleBuffer: CMSampleBuffer,
         from connection: AVCaptureConnection
     ) {
-        meter.ingest(sampleBuffer, from: .microphone)
+        let time = sampleBuffer.presentationTimeStamp
+        let clock = sessionClock.withLock { $0 }
+        onSound(sampleBuffer, clock?.convertTime(time, to: CMClock.hostTimeClock) ?? time)
     }
 
     // MARK: - Private

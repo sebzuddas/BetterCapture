@@ -131,7 +131,7 @@ struct MenuBarView: View {
                 audioLevelMonitor: viewModel.audioLevelMonitor,
                 permissionService: viewModel.permissionService,
                 isPaused: viewModel.isPaused,
-                isLocked: isRecording
+                isLocked: isRecording || deskCamera.isRecording
             )
 
             MenuBarDivider()
@@ -439,6 +439,8 @@ struct PermissionRow: View {
     let viewModel = RecorderViewModel()
     MenuBarView(viewModel: viewModel, deskCamera: DeskCameraViewModel(
         settings: viewModel.settings,
-        notificationService: viewModel.notificationService
+        notificationService: viewModel.notificationService,
+        audioLevelMonitor: viewModel.audioLevelMonitor,
+        permissionService: viewModel.permissionService
     ))
 }

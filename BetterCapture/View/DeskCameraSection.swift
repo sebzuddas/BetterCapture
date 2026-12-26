@@ -40,6 +40,13 @@ struct DeskCameraSection: View {
             DeskCameraPicture(viewModel: viewModel)
 
             DeskCameraRecordButton(viewModel: viewModel)
+
+            if viewModel.isRecording, viewModel.isMissingSound {
+                Label("Microphone lost. Recording without sound.", systemImage: "mic.slash.fill")
+                    .font(.callout)
+                    .foregroundStyle(.orange)
+                    .padding(.horizontal, 12)
+            }
         }
         .onAppear { viewModel.beginViewing() }
         .onDisappear { viewModel.endViewing() }

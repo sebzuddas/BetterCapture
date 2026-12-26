@@ -41,7 +41,12 @@ struct DeskCameraViewModelTests {
 
     private func makeViewModel(settings: SettingsStore, link: FakeLink) -> DeskCameraViewModel {
         DeskCameraViewModel(
-            settings: settings, notificationService: NotificationService(settings: settings), link: link)
+            settings: settings,
+            notificationService: NotificationService(settings: settings),
+            audioLevelMonitor: AudioLevelMonitor(settings: settings),
+            permissionService: PermissionService(),
+            link: link
+        )
     }
 
     @Test func streamsOnlyWhileViewed() async throws {

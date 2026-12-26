@@ -168,6 +168,15 @@ final class NotificationService: NSObject {
         )
     }
 
+    /// Sends a notification when a desk recording goes on without the microphone
+    func sendMicrophoneLostNotification() {
+        send(
+            title: "Microphone Not Recorded",
+            body: "The desk recording continues without sound from the microphone",
+            category: NotificationIdentifier.categoryRecordingFailed
+        )
+    }
+
     /// Sends a notification when recording stopped unexpectedly
     /// - Parameter error: Optional error that caused the stop
     func sendRecordingStoppedNotification(error: Error?) {

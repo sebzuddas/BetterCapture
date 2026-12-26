@@ -23,7 +23,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let viewModel = RecorderViewModel()
     private(set) lazy var deskCamera = DeskCameraViewModel(
         settings: viewModel.settings,
-        notificationService: viewModel.notificationService
+        notificationService: viewModel.notificationService,
+        audioLevelMonitor: viewModel.audioLevelMonitor,
+        permissionService: viewModel.permissionService
     )
 
     private var compactBadge: CompactBadgeCoordinator?
@@ -50,6 +52,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         Task {
             await deskCamera.stopRecording()
+            // It may already have been stopping, in which case the file is still being saved
+            while deskCamera.isRecording {
+                try? await Task.sleep(for: .milliseconds(50))
+            }
             sender.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater

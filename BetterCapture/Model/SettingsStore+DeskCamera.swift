@@ -33,6 +33,20 @@ extension SettingsStore {
         }
     }
 
+    /// How much longer the desk camera's picture takes to arrive than the microphone's sound,
+    /// in seconds. The default was found by filming claps with a Samsung A16.
+    var deskCameraVideoDelay: Double {
+        get {
+            access(keyPath: \.deskCameraVideoDelay)
+            return defaults.object(forKey: "deskCameraVideoDelay") as? Double ?? 0.085
+        }
+        set {
+            withMutation(keyPath: \.deskCameraVideoDelay) {
+                defaults.set(newValue, forKey: "deskCameraVideoDelay")
+            }
+        }
+    }
+
     /// Returns the full output URL for a new desk recording
     func generateDeskCameraOutputURL() -> URL {
         let formatter = DateFormatter()

@@ -7,12 +7,13 @@ import AVFoundation
 import OSLog
 import Synchronization
 
-/// Writes the phone's video to a movie file as it arrives, without encoding it again
+/// Writes the phone's video to a movie file as it arrives, without encoding it again,
+/// along with the microphone's sound
 nonisolated final class DeskCameraRecorder: Sendable {
 
     enum Event {
         /// The first frame has been written
-        case started
+        case started(hasSound: Bool)
         /// The file can't be written any more, for example because the disk is full
         case failed
     }
@@ -27,17 +28,33 @@ nonisolated final class DeskCameraRecorder: Sendable {
         /// Frames waiting for the writer. None may be dropped, since later ones build on them
         var pending: [CMSampleBuffer] = []
         var isFinished = false
+
+        var audioTrack: DeskCameraAudioTrack?
+        /// Sound from just before the start, since it arrives sooner than the picture it belongs to
+        var earlySound: [(sampleBuffer: CMSampleBuffer, hostTime: CMTime)] = []
+        /// See ``DeskCameraClock/offset``
+        var clockOffset = 0.0
+        var firstArrivalTime: CMTime?
     }
 
     /// How often the file is brought up to date, which is all that a crash can lose
     private static let fragmentInterval = CMTime(value: 1, timescale: 1)
     /// How long the last picture stays up
     private static let frameDuration = CMTime(value: 1, timescale: 30)
+    /// How long to wait for the microphone before recording without sound, in seconds
+    private static let microphoneTimeout = 3.0
+    /// How much sound from before the start is kept, in seconds
+    private static let earlySoundDuration = 2.0
+    /// How far the sound may fall behind the picture before silence takes its place, in seconds
+    private static let maximumSoundDelay = 1.0
 
     let url: URL
     let events: AsyncStream<Event>
 
     private let quarterTurns: Int
+    private let recordsSound: Bool
+    /// How much longer the picture takes to arrive than the sound, in seconds
+    private let videoDelay: Double
     private let eventContinuation: AsyncStream<Event>.Continuation
     private let state = Mutex(State())
 
@@ -46,20 +63,28 @@ nonisolated final class DeskCameraRecorder: Sendable {
         category: "DeskCameraRecorder"
     )
 
-    init(url: URL, quarterTurns: Int) {
+    init(url: URL, quarterTurns: Int, recordsSound: Bool = false, videoDelay: Double = 0) {
         self.url = url
         self.quarterTurns = quarterTurns
+        self.recordsSound = recordsSound
+        self.videoDelay = videoDelay
         (events, eventContinuation) = AsyncStream.makeStream()
     }
 
-    /// Adds a frame. The recording begins with the first key frame.
-    func append(_ frame: DeskCameraFrame) {
+    /// Adds a frame. The recording begins with the first key frame, once there is sound to go with it.
+    /// - Parameter clockOffset: See ``DeskCameraClock/offset``
+    func append(_ frame: DeskCameraFrame, clockOffset: Double = 0) {
         state.withLock { state in
             guard !state.isFinished else { return }
 
             do {
+                state.clockOffset = clockOffset
                 if state.startTime == nil {
-                    guard frame.isKeyFrame else { return }
+                    let firstArrivalTime = state.firstArrivalTime ?? frame.arrivalTime
+                    state.firstArrivalTime = firstArrivalTime
+                    let isWaitingForSound = recordsSound && state.earlySound.isEmpty
+                        && (frame.arrivalTime - firstArrivalTime).seconds < Self.microphoneTimeout
+                    guard frame.isKeyFrame, !isWaitingForSound else { return }
                     try start(with: frame, state: &state)
                 }
                 guard let startTime = state.startTime else { return }
@@ -67,6 +92,7 @@ nonisolated final class DeskCameraRecorder: Sendable {
                 let time = frame.phoneTime - startTime
                 state.pending.append(try frame.sampleBuffer(at: time))
                 state.lastTime = time
+                try state.audioTrack?.fill(upTo: time.seconds - Self.maximumSoundDelay)
                 drain(&state)
                 if let writer = state.writer, writer.status == .failed {
                     throw writer.error ?? AssetWriterError.writingFailed(nil)
@@ -79,6 +105,22 @@ nonisolated final class DeskCameraRecorder: Sendable {
         }
     }
 
+    /// Adds sound from the microphone
+    /// - Parameter hostTime: When it was captured, on the Mac's host clock
+    func append(_ sound: CMSampleBuffer, at hostTime: CMTime) {
+        state.withLock { state in
+            guard !state.isFinished, recordsSound else { return }
+
+            guard state.startTime != nil else {
+                state.earlySound.append((sound, hostTime))
+                state.earlySound.removeAll { (hostTime - $0.hostTime).seconds > Self.earlySoundDuration }
+                return
+            }
+            addSound(sound, at: hostTime, state: &state)
+            drain(&state)
+        }
+    }
+
     /// Completes the file.
     /// - Returns: Whether the file holds a complete recording
     func finish() async -> Bool {
@@ -88,7 +130,7 @@ nonisolated final class DeskCameraRecorder: Sendable {
         for _ in 0..<100 {
             let isDrained = state.withLock { state in
                 drain(&state)
-                return state.pending.isEmpty
+                return state.pending.isEmpty && state.audioTrack?.drain() ?? true
             }
             if isDrained { break }
             try? await Task.sleep(for: .milliseconds(10))
@@ -98,6 +140,7 @@ nonisolated final class DeskCameraRecorder: Sendable {
             state.isFinished = true
             guard let writer = state.writer, writer.status == .writing else { return nil }
             state.input?.markAsFinished()
+            state.audioTrack?.input.markAsFinished()
             writer.endSession(atSourceTime: state.lastTime + Self.frameDuration)
             return writer
         }
@@ -121,6 +164,11 @@ nonisolated final class DeskCameraRecorder: Sendable {
         input.transform = Self.transform(quarterTurns: quarterTurns, dimensions: frame.format.dimensions)
         writer.add(input)
 
+        let audioTrack = state.earlySound.first.flatMap { DeskCameraAudioTrack(matching: $0.sampleBuffer) }
+        if let audioTrack {
+            writer.add(audioTrack.input)
+        }
+
         guard writer.startWriting() else {
             throw writer.error ?? AssetWriterError.failedToStartWriting(nil)
         }
@@ -129,7 +177,23 @@ nonisolated final class DeskCameraRecorder: Sendable {
         state.writer = writer
         state.input = input
         state.startTime = frame.phoneTime
-        eventContinuation.yield(.started)
+        state.audioTrack = audioTrack
+        for (sound, hostTime) in state.earlySound {
+            addSound(sound, at: hostTime, state: &state)
+        }
+        state.earlySound = []
+        eventContinuation.yield(.started(hasSound: audioTrack != nil))
+    }
+
+    private func addSound(_ sound: CMSampleBuffer, at hostTime: CMTime, state: inout State) {
+        guard let startTime = state.startTime else { return }
+        // The offset takes the quickest frame's delay for a difference between the clocks
+        let phoneTime = hostTime.seconds - state.clockOffset + videoDelay
+        do {
+            try state.audioTrack?.append(sound, at: phoneTime - startTime.seconds)
+        } catch {
+            logger.error("Failed to add sound: \(error.localizedDescription)")
+        }
     }
 
     private func drain(_ state: inout State) {
@@ -138,6 +202,9 @@ nonisolated final class DeskCameraRecorder: Sendable {
         while let next = state.pending.first, writer.status == .writing, input.isReadyForMoreMediaData {
             guard input.append(next) else { return }
             state.pending.removeFirst()
+        }
+        if writer.status == .writing {
+            state.audioTrack?.drain()
         }
     }
 
