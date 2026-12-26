@@ -21,6 +21,7 @@ struct DeskCameraSection: View {
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
                     .help("Turn the picture by 90 degrees")
+                    .disabled(viewModel.isRecording)
                     .padding(.trailing, 12)
             }
             .padding(.top, 8)
@@ -32,10 +33,13 @@ struct DeskCameraSection: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
+            .disabled(viewModel.isRecording)
             .padding(.horizontal, 12)
             .padding(.vertical, 4)
 
             DeskCameraPicture(viewModel: viewModel)
+
+            DeskCameraRecordButton(viewModel: viewModel)
         }
         .onAppear { viewModel.beginViewing() }
         .onDisappear { viewModel.endViewing() }
@@ -43,6 +47,34 @@ struct DeskCameraSection: View {
 
     private var lens: Binding<DeskCameraLens> {
         Binding { settings.deskCameraLens } set: { viewModel.select($0) }
+    }
+}
+
+/// Starts or stops a desk recording, showing its elapsed time
+struct DeskCameraRecordButton: View {
+    let viewModel: DeskCameraViewModel
+
+    var body: some View {
+        if viewModel.isRecording {
+            MenuBarActionButton(title: "Stop Desk Recording", systemImage: "stop.circle", accentColor: .red) {
+                Task { await viewModel.stopRecording() }
+            }
+            .overlay(alignment: .trailing) {
+                Text(viewModel.formattedRecordingDuration)
+                    .font(.system(size: 13, weight: .medium, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .padding(.trailing, 24)
+                    .allowsHitTesting(false)
+            }
+        } else {
+            MenuBarActionButton(
+                title: "Record Desk",
+                systemImage: "record.circle",
+                accentColor: .green,
+                isDisabled: !viewModel.canStartRecording,
+                action: viewModel.startRecording
+            )
+        }
     }
 }
 

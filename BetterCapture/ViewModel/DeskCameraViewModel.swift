@@ -6,6 +6,7 @@
 import Foundation
 import Observation
 import OSLog
+import Synchronization
 
 /// The state and actions of the desk camera, separate from screen recording
 @MainActor
@@ -22,12 +23,32 @@ final class DeskCameraViewModel {
     // MARK: - Properties
 
     private(set) var status = Status.off
+    private(set) var isRecording = false
+    /// Recorded time so far
+    private(set) var recordingDuration = Duration.zero
+
+    var canStartRecording: Bool {
+        status == .live && !isRecording
+    }
+
+    var formattedRecordingDuration: String {
+        recordingDuration.formatted(
+            recordingDuration < .seconds(3600)
+                ? .time(pattern: .minuteSecond(padMinuteToLength: 2))
+                : .time(pattern: .hourMinuteSecond)
+        )
+    }
 
     let settings: SettingsStore
     /// Shows the phone's picture in the menu
     let preview = DeskCameraPreview()
 
+    @ObservationIgnored private let notificationService: NotificationService
     @ObservationIgnored private let link: any DeskCameraLink
+    /// Receives the frames as well while recording
+    @ObservationIgnored private nonisolated let recorder = Mutex<DeskCameraRecorder?>(nil)
+    @ObservationIgnored private var recordingTask: Task<Void, Never>?
+    @ObservationIgnored private var timerTask: Task<Void, Never>?
     @ObservationIgnored private var viewerCount = 0
     @ObservationIgnored private var streamTask: Task<Void, Never>?
     @ObservationIgnored private var streamingLens: DeskCameraLens?
@@ -42,19 +63,26 @@ final class DeskCameraViewModel {
 
     // MARK: - Initialization
 
-    init(settings: SettingsStore, link: any DeskCameraLink = DeskCameraScrcpyLink()) {
+    init(
+        settings: SettingsStore,
+        notificationService: NotificationService,
+        link: any DeskCameraLink = DeskCameraScrcpyLink()
+    ) {
         self.settings = settings
+        self.notificationService = notificationService
         self.link = link
     }
 
     // MARK: - Choices
 
     func select(_ lens: DeskCameraLens) {
+        guard !isRecording else { return }
         settings.deskCameraLens = lens
         updateStream()
     }
 
     func rotate() {
+        guard !isRecording else { return }
         settings.deskCameraQuarterTurns += 1
     }
 
@@ -73,11 +101,75 @@ final class DeskCameraViewModel {
         updateStream()
     }
 
+    // MARK: - Recording
+
+    func startRecording() {
+        guard canStartRecording else { return }
+
+        _ = settings.startAccessingOutputDirectory()
+        let newRecorder = DeskCameraRecorder(
+            url: settings.generateDeskCameraOutputURL(),
+            quarterTurns: settings.deskCameraQuarterTurns
+        )
+        recorder.withLock { $0 = newRecorder }
+        isRecording = true
+        recordingDuration = .zero
+
+        recordingTask = Task { [weak self] in
+            for await event in newRecorder.events {
+                switch event {
+                case .started:
+                    self?.startTimer()
+                case .failed:
+                    await self?.stopRecording(because: .writingFailed)
+                }
+            }
+        }
+        logger.info("Desk recording started: \(newRecorder.url.lastPathComponent)")
+    }
+
+    /// Stops recording and saves the file, however much was recorded
+    /// - Parameter error: What ended the recording, if it wasn't the user
+    func stopRecording(because error: DeskCameraError? = nil) async {
+        let stopped = recorder.withLock { recorder in
+            defer { recorder = nil }
+            return recorder
+        }
+        guard let stopped else { return }
+
+        timerTask?.cancel()
+        let isComplete = await stopped.finish()
+        let url = stopped.url
+        let fileExists = FileManager.default.fileExists(atPath: url.path(percentEncoded: false))
+        settings.stopAccessingOutputDirectory()
+
+        if isComplete, error == nil {
+            notificationService.sendRecordingSavedNotification(fileURL: url)
+        } else {
+            notificationService.sendRecordingFailedNotification(
+                error: error ?? .streamEnded, partialFileURL: fileExists ? url : nil)
+        }
+        logger.info("Desk recording ended: \(url.lastPathComponent), complete: \(isComplete)")
+
+        isRecording = false
+        updateStream()
+    }
+
+    private func startTimer() {
+        let start = ContinuousClock.now
+        timerTask = Task { [weak self] in
+            while !Task.isCancelled {
+                self?.recordingDuration = start.duration(to: .now)
+                try? await Task.sleep(for: .milliseconds(250))
+            }
+        }
+    }
+
     // MARK: - Streaming
 
     /// Starts, stops or switches the stream to match what is needed now
     private func updateStream() {
-        let lens = viewerCount > 0 ? settings.deskCameraLens : nil
+        let lens = viewerCount > 0 || isRecording ? settings.deskCameraLens : nil
         guard lens != streamingLens else { return }
         streamingLens = lens
 
@@ -108,14 +200,17 @@ final class DeskCameraViewModel {
         defer { liveTask.cancel() }
 
         do {
-            try await link.stream(lens) { [preview] frame in
+            try await link.stream(lens) { [preview, weak self] frame in
                 preview.show(frame)
+                self?.recorder.withLock { $0 }?.append(frame)
                 signal.yield()
             }
         } catch {
             guard !Task.isCancelled else { return }
             logger.error("Desk camera failed: \(error.localizedDescription)")
-            status = .failed(error as? DeskCameraError ?? .streamEnded)
+            let error = error as? DeskCameraError ?? .streamEnded
+            status = .failed(error)
+            await stopRecording(because: error)
         }
     }
 }

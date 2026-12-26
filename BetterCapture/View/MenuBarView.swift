@@ -435,5 +435,8 @@ struct PermissionRow: View {
 
 #Preview {
     let viewModel = RecorderViewModel()
-    MenuBarView(viewModel: viewModel, deskCamera: DeskCameraViewModel(settings: viewModel.settings))
+    MenuBarView(viewModel: viewModel, deskCamera: DeskCameraViewModel(
+        settings: viewModel.settings,
+        notificationService: viewModel.notificationService
+    ))
 }

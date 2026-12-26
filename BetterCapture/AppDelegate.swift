@@ -21,7 +21,10 @@ import OSLog
 final class AppDelegate: NSObject, NSApplicationDelegate {
 
     let viewModel = RecorderViewModel()
-    private(set) lazy var deskCamera = DeskCameraViewModel(settings: viewModel.settings)
+    private(set) lazy var deskCamera = DeskCameraViewModel(
+        settings: viewModel.settings,
+        notificationService: viewModel.notificationService
+    )
 
     private var compactBadge: CompactBadgeCoordinator?
 
@@ -32,13 +35,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         registerKeyboardShortcuts()
 
-        let compactBadge = CompactBadgeCoordinator(viewModel: viewModel)
+        let compactBadge = CompactBadgeCoordinator(viewModel: viewModel, deskCamera: deskCamera)
         compactBadge.start()
         self.compactBadge = compactBadge
 
         startControlServer()
 
         CommandLineToolInstaller.installLink()
+    }
+
+    /// Finishes a desk recording before quitting, so its file is complete
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard deskCamera.isRecording else { return .terminateNow }
+
+        Task {
+            await deskCamera.stopRecording()
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
     }
 
     func applicationWillTerminate(_ notification: Notification) {

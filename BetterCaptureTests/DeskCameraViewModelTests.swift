@@ -39,9 +39,14 @@ struct DeskCameraViewModelTests {
         SettingsStore(defaults: try #require(UserDefaults(suiteName: "DeskCameraViewModelTests.\(UUID().uuidString)")))
     }
 
+    private func makeViewModel(settings: SettingsStore, link: FakeLink) -> DeskCameraViewModel {
+        DeskCameraViewModel(
+            settings: settings, notificationService: NotificationService(settings: settings), link: link)
+    }
+
     @Test func streamsOnlyWhileViewed() async throws {
         let link = FakeLink()
-        let viewModel = DeskCameraViewModel(settings: try makeSettings(), link: link)
+        let viewModel = makeViewModel(settings: try makeSettings(), link: link)
         #expect(viewModel.status == .off)
 
         viewModel.beginViewing()
@@ -56,7 +61,7 @@ struct DeskCameraViewModelTests {
     @Test func closesOneCameraBeforeOpeningTheOther() async throws {
         let settings = try makeSettings()
         let link = FakeLink()
-        let viewModel = DeskCameraViewModel(settings: settings, link: link)
+        let viewModel = makeViewModel(settings: settings, link: link)
 
         viewModel.beginViewing()
         _ = try await link.waitForEvents(count: 1)
@@ -69,7 +74,7 @@ struct DeskCameraViewModelTests {
 
     @Test func reportsWhyTheCameraFailed() async throws {
         let link = FakeLink(error: .phoneNotAuthorised)
-        let viewModel = DeskCameraViewModel(settings: try makeSettings(), link: link)
+        let viewModel = makeViewModel(settings: try makeSettings(), link: link)
 
         viewModel.beginViewing()
         _ = try await link.waitForEvents(count: 2)
@@ -80,7 +85,7 @@ struct DeskCameraViewModelTests {
 
     @Test func rotatesBackToTheStart() throws {
         let settings = try makeSettings()
-        let viewModel = DeskCameraViewModel(settings: settings, link: FakeLink())
+        let viewModel = makeViewModel(settings: settings, link: FakeLink())
 
         let turns = (0..<4).map { _ in
             viewModel.rotate()

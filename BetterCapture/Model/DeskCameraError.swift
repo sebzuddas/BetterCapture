@@ -14,6 +14,7 @@ nonisolated enum DeskCameraError: LocalizedError, Equatable {
     case cameraInUse
     case unexpectedData(scrcpyVersion: String)
     case streamEnded
+    case writingFailed
 
     var errorDescription: String? {
         switch self {
@@ -31,6 +32,8 @@ nonisolated enum DeskCameraError: LocalizedError, Equatable {
             "scrcpy \(version) sent data this app doesn't understand."
         case .streamEnded:
             "The phone stopped sending video."
+        case .writingFailed:
+            "The recording couldn't be written. Check that the disk isn't full."
         }
     }
 }

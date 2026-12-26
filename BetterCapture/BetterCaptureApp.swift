@@ -31,7 +31,7 @@ struct BetterCaptureApp: App {
                     await viewModel.requestPermissionsOnLaunch()
                 }
         } label: {
-            MenuBarLabel(viewModel: viewModel)
+            MenuBarLabel(viewModel: viewModel, deskCamera: appDelegate.deskCamera)
         }
         .menuBarExtraStyle(.window)
 
@@ -55,6 +55,7 @@ struct BetterCaptureApp: App {
 /// The label shown in the menu bar (icon or duration timer)
 struct MenuBarLabel: View {
     let viewModel: RecorderViewModel
+    let deskCamera: DeskCameraViewModel
 
     var body: some View {
         if viewModel.isPaused {
@@ -66,6 +67,11 @@ struct MenuBarLabel: View {
             Image(nsImage: MenuBarTimerImage.make(
                 text: viewModel.formattedDuration,
                 recordingDuration: viewModel.recordingDuration
+            ))
+        } else if deskCamera.isRecording {
+            Image(nsImage: MenuBarTimerImage.make(
+                text: deskCamera.formattedRecordingDuration,
+                recordingDuration: deskCamera.recordingDuration / .seconds(1)
             ))
         } else {
             Image(systemName: "record.circle")

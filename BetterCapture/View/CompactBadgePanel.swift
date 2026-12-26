@@ -53,6 +53,7 @@ final class CompactBadgeCoordinator: NSObject, NSWindowDelegate {
     private static let originKey = "compactBadgeOrigin"
 
     private let viewModel: RecorderViewModel
+    private let deskCamera: DeskCameraViewModel
     private var panel: CompactBadgeNSPanel?
     private var statusItem: NSStatusItem?
     private var visibility = CompactBadgeVisibility()
@@ -65,8 +66,9 @@ final class CompactBadgeCoordinator: NSObject, NSWindowDelegate {
     /// Whether the badge keeps the sound indicators' idle sources running
     private var isMonitoringAudioLevels = false
 
-    init(viewModel: RecorderViewModel) {
+    init(viewModel: RecorderViewModel, deskCamera: DeskCameraViewModel) {
         self.viewModel = viewModel
+        self.deskCamera = deskCamera
     }
 
     /// Starts following the layout mode and recording state.
@@ -141,6 +143,9 @@ final class CompactBadgeCoordinator: NSObject, NSWindowDelegate {
         let isRecording = viewModel.isRecording
         let formattedDuration = viewModel.formattedDuration
         let recordingDuration = viewModel.recordingDuration
+        let isDeskRecording = deskCamera.isRecording
+        let deskText = deskCamera.formattedRecordingDuration
+        let deskDuration = deskCamera.recordingDuration / .seconds(1)
 
         guard let button = statusItem?.button else { return }
 
@@ -150,6 +155,8 @@ final class CompactBadgeCoordinator: NSObject, NSWindowDelegate {
                 .withSymbolConfiguration(configuration)
         } else if isRecording {
             button.image = MenuBarTimerImage.make(text: formattedDuration, recordingDuration: recordingDuration)
+        } else if isDeskRecording {
+            button.image = MenuBarTimerImage.make(text: deskText, recordingDuration: deskDuration)
         } else {
             button.image = NSImage(systemSymbolName: "record.circle", accessibilityDescription: "BetterCapture")
         }

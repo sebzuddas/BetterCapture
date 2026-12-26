@@ -32,4 +32,12 @@ extension SettingsStore {
             }
         }
     }
+
+    /// Returns the full output URL for a new desk recording
+    func generateDeskCameraOutputURL() -> URL {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd-HH.mm.ss"
+        let filename = "BetterCapture_Desk_\(formatter.string(from: .now)).mov"
+        return Self.availableURL(for: outputDirectory.appending(path: filename))
+    }
 }
