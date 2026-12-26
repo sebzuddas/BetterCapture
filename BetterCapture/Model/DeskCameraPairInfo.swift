@@ -11,14 +11,20 @@ nonisolated struct DeskCameraPairInfo: Codable, Equatable {
     let deskFile: String
     /// Where the desk clip begins on the screen recording's timeline. Negative if it began first.
     let deskStartsAtSeconds: Double
+    /// How much faster than real life the desk clip plays, if it is a timelapse
+    let deskTimelapseSpeed: Int?
 
     /// - Parameters:
     ///   - screenStart: The Mac's host time at the start of the screen recording's file, in seconds
     ///   - deskStart: The same for the desk clip
-    init(screenURL: URL, screenStart: Double, deskURL: URL, deskStart: Double) {
+    init(
+        screenURL: URL, screenStart: Double, deskURL: URL, deskStart: Double,
+        timelapseSpeed: DeskCameraTimelapseSpeed? = nil
+    ) {
         screenFile = screenURL.lastPathComponent
         deskFile = deskURL.lastPathComponent
         deskStartsAtSeconds = ((deskStart - screenStart) * 1000).rounded() / 1000
+        deskTimelapseSpeed = timelapseSpeed?.rawValue
     }
 
     /// Saves the info beside the desk clip, under the same name

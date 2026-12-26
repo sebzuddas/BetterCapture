@@ -136,7 +136,8 @@ struct MenuBarView: View {
                 audioLevelMonitor: viewModel.audioLevelMonitor,
                 permissionService: viewModel.permissionService,
                 isPaused: viewModel.isPaused,
-                isLocked: isRecording || deskCamera.isRecording
+                isLocked: isRecording || (deskCamera.isRecording && deskCamera.recordsSound),
+                showsAmpHint: viewModel.settings.deskCameraMode == .video
             )
 
             MenuBarDivider()

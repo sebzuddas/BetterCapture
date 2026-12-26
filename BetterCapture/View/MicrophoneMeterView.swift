@@ -11,6 +11,7 @@ struct MicrophoneMeterView: View {
     let meter: MicrophoneMeter
     /// Dims the meter while a recording is paused
     var isDimmed = false
+    var showsAmpHint = true
     let clearClipping: () -> Void
 
     var body: some View {
@@ -46,7 +47,7 @@ struct MicrophoneMeterView: View {
             .opacity(isDimmed ? 0.4 : 1)
             .accessibilityHidden(true)
 
-            if meter.isSilent, !isDimmed {
+            if meter.isSilent, showsAmpHint, !isDimmed {
                 Label("No signal: check the amp", systemImage: "exclamationmark.triangle.fill")
                     .font(.callout)
                     .foregroundStyle(.orange)

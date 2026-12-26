@@ -39,7 +39,19 @@ struct DeskCameraSection: View {
 
             DeskCameraPicture(viewModel: viewModel)
 
+            DeskCameraModePicker(settings: settings)
+                .disabled(viewModel.isRecording)
+
             DeskCameraRecordButton(viewModel: viewModel)
+
+            if viewModel.isRecording, settings.deskCameraMode == .timelapse {
+                Text("Timelapse so far: \(viewModel.formattedTimelapseDuration)")
+                    .font(.callout)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 12)
+            }
 
             if viewModel.isRecording, viewModel.isMissingSound {
                 Label("Microphone lost. Recording without sound.", systemImage: "mic.slash.fill")
@@ -75,7 +87,7 @@ struct DeskCameraRecordButton: View {
             }
         } else {
             MenuBarActionButton(
-                title: "Record Desk",
+                title: viewModel.settings.deskCameraMode == .timelapse ? "Record Desk Timelapse" : "Record Desk",
                 systemImage: "record.circle",
                 accentColor: .green,
                 isDisabled: !viewModel.canStartRecording,

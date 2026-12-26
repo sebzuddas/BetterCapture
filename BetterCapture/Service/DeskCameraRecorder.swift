@@ -8,7 +8,7 @@ import OSLog
 import Synchronization
 
 /// Writes the phone's video to a movie file as it arrives, without encoding it again,
-/// along with the microphone's sound
+/// along with the microphone's sound. A timelapse keeps only some key frames, and no sound.
 nonisolated final class DeskCameraRecorder: Sendable {
 
     enum Event {
@@ -29,6 +29,7 @@ nonisolated final class DeskCameraRecorder: Sendable {
         var pending: [CMSampleBuffer] = []
         var isFinished = false
 
+        var timelapse: DeskCameraTimelapse?
         var audioTrack: DeskCameraAudioTrack?
         /// Sound from just before the start, since it arrives sooner than the picture it belongs to
         var earlySound: [(sampleBuffer: CMSampleBuffer, hostTime: CMTime)] = []
@@ -39,6 +40,8 @@ nonisolated final class DeskCameraRecorder: Sendable {
 
     /// How often the file is brought up to date, which is all that a crash can lose
     private static let fragmentInterval = CMTime(value: 1, timescale: 1)
+    /// Shorter for a timelapse, where a second of the file takes far longer to record
+    private static let timelapseFragmentInterval = CMTime(value: 5, timescale: 30)
     /// How long the last picture stays up
     private static let frameDuration = CMTime(value: 1, timescale: 30)
     /// How long to wait for the microphone before recording without sound, in seconds
@@ -50,6 +53,7 @@ nonisolated final class DeskCameraRecorder: Sendable {
 
     let url: URL
     let events: AsyncStream<Event>
+    let timelapseSpeed: DeskCameraTimelapseSpeed?
 
     private let quarterTurns: Int
     private let recordsSound: Bool
@@ -63,12 +67,22 @@ nonisolated final class DeskCameraRecorder: Sendable {
         category: "DeskCameraRecorder"
     )
 
-    init(url: URL, quarterTurns: Int, recordsSound: Bool = false, videoDelay: Double = 0) {
+    init(url: URL, quarterTurns: Int, recordsSound: Bool = false, videoDelay: Double = 0,
+         timelapseSpeed: DeskCameraTimelapseSpeed? = nil) {
         self.url = url
         self.quarterTurns = quarterTurns
-        self.recordsSound = recordsSound
+        self.timelapseSpeed = timelapseSpeed
+        self.recordsSound = recordsSound && timelapseSpeed == nil
         self.videoDelay = videoDelay
         (events, eventContinuation) = AsyncStream.makeStream()
+        state.withLock { $0.timelapse = timelapseSpeed.map(DeskCameraTimelapse.init) }
+    }
+
+    /// How long the file is so far
+    var fileDuration: Duration {
+        state.withLock { state in
+            state.startTime == nil ? .zero : .seconds((state.lastTime + Self.frameDuration).seconds)
+        }
     }
 
     /// The host time at which the file begins, in seconds, or `nil` before the first frame
@@ -96,7 +110,13 @@ nonisolated final class DeskCameraRecorder: Sendable {
                 }
                 guard let startTime = state.startTime else { return }
 
-                let time = frame.phoneTime - startTime
+                var time = frame.phoneTime - startTime
+                if state.timelapse != nil {
+                    guard frame.isKeyFrame,
+                          let index = state.timelapse?.index(ofKeyFrameAt: time.seconds) else { return }
+                    time = CMTime(
+                        value: Int64(index), timescale: CMTimeScale(DeskCameraTimelapseSpeed.framesPerSecond))
+                }
                 state.pending.append(try frame.sampleBuffer(at: time))
                 state.lastTime = time
                 try state.audioTrack?.fill(upTo: time.seconds - Self.maximumSoundDelay)
@@ -164,7 +184,7 @@ nonisolated final class DeskCameraRecorder: Sendable {
 
     private func start(with frame: DeskCameraFrame, state: inout State) throws {
         let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
-        writer.movieFragmentInterval = Self.fragmentInterval
+        writer.movieFragmentInterval = timelapseSpeed == nil ? Self.fragmentInterval : Self.timelapseFragmentInterval
 
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: nil, sourceFormatHint: frame.format)
         input.expectsMediaDataInRealTime = true

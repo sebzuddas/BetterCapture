@@ -519,6 +519,7 @@ struct AudioSettingsSection: View {
     var isPaused = false
     /// Disables the settings, but not the meter's clip light
     var isLocked = false
+    var showsAmpHint = true
 
     var body: some View {
         VStack(spacing: 0) {
@@ -545,6 +546,7 @@ struct AudioSettingsSection: View {
                     microphoneName: audioDeviceService.name(ofDevice: settings.selectedMicrophoneID),
                     meter: audioLevelMonitor.microphoneMeter,
                     isDimmed: isPaused,
+                    showsAmpHint: showsAmpHint,
                     clearClipping: audioLevelMonitor.clearClipping
                 )
             }

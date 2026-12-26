@@ -93,7 +93,8 @@ final class DeskCameraPairViewModel {
             if !screen.isPaused, let screenStart = screen.fileStart, let deskStart = desk.fileStart {
                 let info = DeskCameraPairInfo(
                     screenURL: screenStart.url, screenStart: screenStart.hostTime,
-                    deskURL: deskStart.url, deskStart: deskStart.hostTime
+                    deskURL: deskStart.url, deskStart: deskStart.hostTime,
+                    timelapseSpeed: desk.recordingTimelapseSpeed
                 )
                 do {
                     try info.write(besideDeskClip: deskStart.url)

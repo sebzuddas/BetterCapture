@@ -28,6 +28,18 @@ final class DeskCameraViewModel {
     private(set) var isMissingSound = false
     /// Recorded time so far
     private(set) var recordingDuration = Duration.zero
+    /// The length of the finished timelapse so far
+    private(set) var timelapseDuration = Duration.zero
+
+    /// Whether the chosen kind of recording has sound
+    var recordsSound: Bool {
+        settings.captureMicrophone && settings.deskCameraMode == .video
+    }
+
+    /// The speed of the running recording, if it is a timelapse
+    var recordingTimelapseSpeed: DeskCameraTimelapseSpeed? {
+        recorder.withLock { $0?.timelapseSpeed }
+    }
 
     /// The current recording's file and the host time at which it begins, once it has
     var fileStart: (url: URL, hostTime: Double)? {
@@ -41,8 +53,18 @@ final class DeskCameraViewModel {
     }
 
     var formattedRecordingDuration: String {
-        recordingDuration.formatted(
-            recordingDuration < .seconds(3600)
+        Self.formatted(recordingDuration)
+    }
+
+    var formattedTimelapseDuration: String {
+        Self.formatted(timelapseDuration)
+    }
+
+    private static func formatted(_ duration: Duration) -> String {
+        // Rounded down, as is usual for a running time
+        let duration = Duration.seconds(duration.components.seconds)
+        return duration.formatted(
+            duration < .seconds(3600)
                 ? .time(pattern: .minuteSecond(padMinuteToLength: 2))
                 : .time(pattern: .hourMinuteSecond)
         )
@@ -62,6 +84,8 @@ final class DeskCameraViewModel {
     /// Receives the frames as well while recording
     @ObservationIgnored private nonisolated let recorder = Mutex<DeskCameraRecorder?>(nil)
     @ObservationIgnored private var recordingTask: Task<Void, Never>?
+    /// Keeps the Mac awake while recording
+    @ObservationIgnored private var activity: (any NSObjectProtocol)?
     @ObservationIgnored private var timerTask: Task<Void, Never>?
     @ObservationIgnored private var viewerCount = 0
     @ObservationIgnored private var streamTask: Task<Void, Never>?
@@ -128,14 +152,19 @@ final class DeskCameraViewModel {
         let newRecorder = DeskCameraRecorder(
             url: settings.generateDeskCameraOutputURL(),
             quarterTurns: settings.deskCameraQuarterTurns,
-            recordsSound: settings.captureMicrophone,
-            videoDelay: settings.deskCameraVideoDelay
+            recordsSound: recordsSound,
+            videoDelay: settings.deskCameraVideoDelay,
+            timelapseSpeed: settings.deskCameraMode == .timelapse ? settings.deskCameraTimelapseSpeed : nil
         )
         recorder.withLock { $0 = newRecorder }
         isRecording = true
         isMissingSound = false
         recordingDuration = .zero
-        if settings.captureMicrophone {
+        timelapseDuration = .zero
+        // The display may still turn off
+        activity = ProcessInfo.processInfo.beginActivity(
+            options: [.userInitiated, .idleSystemSleepDisabled], reason: "Recording the desk")
+        if recordsSound {
             Task { await startMicrophone(for: newRecorder) }
         }
 
@@ -144,7 +173,7 @@ final class DeskCameraViewModel {
                 switch event {
                 case .started(let hasSound):
                     self?.startTimer()
-                    if self?.settings.captureMicrophone == true, !hasSound {
+                    if self?.recordsSound == true, !hasSound {
                         self?.microphoneWasLost()
                     }
                 case .failed:
@@ -179,6 +208,10 @@ final class DeskCameraViewModel {
         }
         logger.info("Desk recording ended: \(url.lastPathComponent), complete: \(isComplete)")
 
+        if let activity {
+            ProcessInfo.processInfo.endActivity(activity)
+        }
+        activity = nil
         isRecording = false
         updateStream()
     }
@@ -235,6 +268,7 @@ final class DeskCameraViewModel {
         timerTask = Task { [weak self] in
             while !Task.isCancelled {
                 self?.recordingDuration = start.duration(to: .now)
+                self?.timelapseDuration = self?.recorder.withLock { $0?.fileDuration } ?? .zero
                 try? await Task.sleep(for: .milliseconds(250))
             }
         }

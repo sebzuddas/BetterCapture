@@ -20,6 +20,30 @@ extension SettingsStore {
         }
     }
 
+    var deskCameraMode: DeskCameraMode {
+        get {
+            access(keyPath: \.deskCameraMode)
+            return defaults.string(forKey: "deskCameraMode").flatMap(DeskCameraMode.init) ?? .video
+        }
+        set {
+            withMutation(keyPath: \.deskCameraMode) {
+                defaults.set(newValue.rawValue, forKey: "deskCameraMode")
+            }
+        }
+    }
+
+    var deskCameraTimelapseSpeed: DeskCameraTimelapseSpeed {
+        get {
+            access(keyPath: \.deskCameraTimelapseSpeed)
+            return DeskCameraTimelapseSpeed(rawValue: defaults.integer(forKey: "deskCameraTimelapseSpeed")) ?? .x30
+        }
+        set {
+            withMutation(keyPath: \.deskCameraTimelapseSpeed) {
+                defaults.set(newValue.rawValue, forKey: "deskCameraTimelapseSpeed")
+            }
+        }
+    }
+
     /// How far the desk camera's picture is turned clockwise, in 90-degree steps from 0 to 3
     var deskCameraQuarterTurns: Int {
         get {
@@ -51,7 +75,8 @@ extension SettingsStore {
     func generateDeskCameraOutputURL() -> URL {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd-HH.mm.ss"
-        let filename = "BetterCapture_Desk_\(formatter.string(from: .now)).mov"
+        let prefix = deskCameraMode == .timelapse ? "BetterCapture_Desk_Timelapse" : "BetterCapture_Desk"
+        let filename = "\(prefix)_\(formatter.string(from: .now)).mov"
         return Self.availableURL(for: outputDirectory.appending(path: filename))
     }
 }
