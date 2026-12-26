@@ -44,6 +44,8 @@ final class ContentPicker: NSObject {
         }
 
         picker.defaultConfiguration = config
+        // The sound meter's own stream counts too, and by default leaves no room for the picker
+        picker.maximumStreamCount = 10
     }
 
     /// Presents the system content sharing picker
