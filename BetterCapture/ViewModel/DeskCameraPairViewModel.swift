@@ -16,7 +16,7 @@ import OSLog
 final class DeskCameraPairViewModel {
 
     private let screen: RecorderViewModel
-    private let desk: DeskCameraViewModel
+    let desk: DeskCameraViewModel
     @ObservationIgnored private var alignmentTask: Task<Void, Never>?
 
     private let logger = Logger(

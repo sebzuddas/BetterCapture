@@ -42,6 +42,10 @@ final class RecordingOverlayCoordinator {
 
     private var panel: RecordingOverlayNSPanel?
     private weak var viewModel: RecorderViewModel?
+    /// Offers the desk camera as well, if set
+    weak var deskCameraPair: DeskCameraPairViewModel?
+    /// The desk camera shown in the panel
+    private var viewedDeskCamera: DeskCameraViewModel?
 
     // MARK: - Public API
 
@@ -74,9 +78,14 @@ final class RecordingOverlayCoordinator {
         visualEffect.layer?.cornerRadius = 12
         visualEffect.layer?.masksToBounds = true
 
-        let hostingView = NSHostingView(rootView: RecordingOverlayView(viewModel: viewModel) {
-            self.dismiss()
-        })
+        // The compact layout has no controls to stop a desk recording
+        let deskCameraPair = viewModel.settings.layoutMode == .comfortable ? deskCameraPair : nil
+        let hostingView = NSHostingView(rootView: RecordingOverlayView(
+            viewModel: viewModel,
+            deskCameraPair: deskCameraPair,
+            onHeightChange: { [weak self] in self?.resize(toHeight: $0) },
+            onDismiss: { self.dismiss() }
+        ))
         hostingView.frame = visualEffect.bounds
         hostingView.autoresizingMask = [.width, .height]
         hostingView.wantsLayer = true
@@ -87,6 +96,9 @@ final class RecordingOverlayCoordinator {
 
         newPanel.makeKeyAndOrderFront(nil)
         panel = newPanel
+
+        viewedDeskCamera = deskCameraPair?.desk
+        viewedDeskCamera?.beginViewing()
 
         // Auto-start live preview
         Task {
@@ -99,6 +111,8 @@ final class RecordingOverlayCoordinator {
         guard let panel else { return }
         panel.orderOut(nil)
         self.panel = nil
+        viewedDeskCamera?.endViewing()
+        viewedDeskCamera = nil
 
         if let viewModel {
             Task {
@@ -109,6 +123,15 @@ final class RecordingOverlayCoordinator {
     }
 
     // MARK: - Positioning
+
+    /// Fits the panel to its content, which changes with the phone's connection
+    private func resize(toHeight height: CGFloat) {
+        guard let panel else { return }
+        var frame = panel.frame
+        frame.origin.y = frame.maxY - height
+        frame.size.height = height
+        panel.setFrame(frame, display: true)
+    }
 
     /// Determines the screen-coordinate origin (bottom-left) for the panel.
     ///

@@ -20,6 +20,19 @@ extension SettingsStore {
         }
     }
 
+    /// Whether the desk camera zooms in to 2x
+    var isDeskCameraZoomed: Bool {
+        get {
+            access(keyPath: \.isDeskCameraZoomed)
+            return defaults.bool(forKey: "isDeskCameraZoomed")
+        }
+        set {
+            withMutation(keyPath: \.isDeskCameraZoomed) {
+                defaults.set(newValue, forKey: "isDeskCameraZoomed")
+            }
+        }
+    }
+
     var deskCameraMode: DeskCameraMode {
         get {
             access(keyPath: \.deskCameraMode)

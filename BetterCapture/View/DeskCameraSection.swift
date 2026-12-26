@@ -16,6 +16,12 @@ struct DeskCameraSection: View {
             HStack {
                 SectionHeader(title: "Desk Camera")
 
+                Toggle("2x", isOn: zoom)
+                    .toggleStyle(.button)
+                    .controlSize(.small)
+                    .help("Zoom in to 2x")
+                    .disabled(viewModel.isRecording)
+
                 Button("Rotate", systemImage: "rotate.right", action: viewModel.rotate)
                     .labelStyle(.iconOnly)
                     .buttonStyle(.plain)
@@ -67,6 +73,10 @@ struct DeskCameraSection: View {
     private var lens: Binding<DeskCameraLens> {
         Binding { settings.deskCameraLens } set: { viewModel.select($0) }
     }
+
+    private var zoom: Binding<Bool> {
+        Binding { settings.isDeskCameraZoomed } set: { viewModel.setZoomed($0) }
+    }
 }
 
 /// Starts or stops a desk recording, showing its elapsed time
@@ -87,7 +97,7 @@ struct DeskCameraRecordButton: View {
             }
         } else {
             MenuBarActionButton(
-                title: viewModel.settings.deskCameraMode == .timelapse ? "Record Desk Timelapse" : "Record Desk",
+                title: viewModel.recordTitle,
                 systemImage: "record.circle",
                 accentColor: .green,
                 isDisabled: !viewModel.canStartRecording,

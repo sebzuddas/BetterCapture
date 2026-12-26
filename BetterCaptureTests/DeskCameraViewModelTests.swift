@@ -20,9 +20,14 @@ struct DeskCameraViewModelTests {
             self.error = error
         }
 
-        func stream(_ lens: DeskCameraLens, onFrame: @escaping @Sendable (DeskCameraFrame) -> Void) async throws {
-            events.withLock { $0.append("open \(lens.rawValue)") }
-            defer { events.withLock { $0.append("close \(lens.rawValue)") } }
+        func stream(
+            _ lens: DeskCameraLens,
+            isZoomed: Bool,
+            onFrame: @escaping @Sendable (DeskCameraFrame) -> Void
+        ) async throws {
+            let name = lens.rawValue + (isZoomed ? " 2x" : "")
+            events.withLock { $0.append("open \(name)") }
+            defer { events.withLock { $0.append("close \(name)") } }
             if let error { throw error }
             try await Task.sleep(for: .seconds(60))
         }
@@ -77,6 +82,17 @@ struct DeskCameraViewModelTests {
         viewModel.endViewing()
     }
 
+    @Test func zoomingRestartsTheCamera() async throws {
+        let link = FakeLink()
+        let viewModel = makeViewModel(settings: try makeSettings(), link: link)
+
+        viewModel.beginViewing()
+        _ = try await link.waitForEvents(count: 1)
+        viewModel.setZoomed(true)
+        #expect(try await link.waitForEvents(count: 3) == ["open main", "close main", "open main 2x"])
+        viewModel.endViewing()
+    }
+
     @Test func reportsWhyTheCameraFailed() async throws {
         let link = FakeLink(error: .phoneNotAuthorised)
         let viewModel = makeViewModel(settings: try makeSettings(), link: link)
@@ -85,6 +101,21 @@ struct DeskCameraViewModelTests {
         _ = try await link.waitForEvents(count: 2)
         try await Task.sleep(for: .milliseconds(50))
         #expect(viewModel.status == .failed(.phoneNotAuthorised))
+        viewModel.endViewing()
+    }
+
+    @Test(arguments: [(DeskCameraError.phoneNotConnected, false), (.cameraInUse, true)])
+    func tellsAMissingPhoneFromABusyOne(error: DeskCameraError, isAvailable: Bool) async throws {
+        let link = FakeLink(error: error)
+        let viewModel = makeViewModel(settings: try makeSettings(), link: link)
+        #expect(!viewModel.isPhoneAvailable)
+
+        viewModel.beginViewing()
+        #expect(viewModel.isPhoneAvailable)
+        for _ in 0..<200 where viewModel.status != .failed(error) {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(viewModel.isPhoneAvailable == isAvailable)
         viewModel.endViewing()
     }
 

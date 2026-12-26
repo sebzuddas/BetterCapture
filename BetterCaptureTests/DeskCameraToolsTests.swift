@@ -38,7 +38,7 @@ struct DeskCameraToolsTests {
     @Test(arguments: DeskCameraLens.allCases)
     func keepsServerCommandShort(lens: DeskCameraLens) {
         let command = DeskCameraScrcpyCommand(
-            version: "5.2", connectionID: DeskCameraScrcpyCommand.makeConnectionID(), lens: lens)
+            version: "5.2", connectionID: DeskCameraScrcpyCommand.makeConnectionID(), lens: lens, isZoomed: true)
         #expect(command.serverCommand.joined(separator: " ").count <= 253)
     }
 

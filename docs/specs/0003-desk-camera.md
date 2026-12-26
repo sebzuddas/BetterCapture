@@ -64,10 +64,10 @@ adb push "$(brew --prefix)/share/scrcpy/scrcpy-server" /data/local/tmp/bettercap
 adb forward tcp:27200 localabstract:scrcpy_<SCID>
 adb shell CLASSPATH=/data/local/tmp/bettercapture-scrcpy-server.jar \
   app_process / com.genymobile.scrcpy.Server 5.2 \
-  scid=<SCID> tunnel_forward=true audio=false control=false \
+  scid=<SCID> tunnel_forward=true audio=0 control=0 \
   video_source=camera camera_id=0 camera_size=1920x1080 \
   video_bit_rate=16000000 video_codec_options=i-frame-interval:float=.5 \
-  send_stream_meta=false
+  send_stream_meta=0
 ```
 
 - **Keep the command short.** Samsung's encoder setup (`CCodec::customConfigVideoEncoder`) crashes when the server's command line, from `app_process` on, is too long: 253 characters works and 260 crashes. Options that match scrcpy's defaults are therefore left out: `video=true`, `video_codec=h264`, `send_dummy_byte=true`, `send_frame_meta=true`. So is `camera_fps=30`, which this phone delivers anyway.

@@ -125,7 +125,7 @@ final class RecorderViewModel {
     private var recordingTimer: Timer?
     private let areaSelectionOverlay = AreaSelectionOverlay()
     private let selectionBorderFrame = SelectionBorderFrame()
-    private let recordingOverlay = RecordingOverlayCoordinator()
+    let recordingOverlay = RecordingOverlayCoordinator()
     private let cameraOverlay = CameraOverlayCoordinator()
 
     // MARK: - Initialization

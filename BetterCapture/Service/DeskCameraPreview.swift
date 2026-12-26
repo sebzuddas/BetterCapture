@@ -6,48 +6,47 @@
 import AVFoundation
 import Synchronization
 
-/// Hands the phone's frames to the live view, which comes and goes with the menu
+/// Hands the phone's frames to the live views, which come and go with the menu and the popup
 nonisolated final class DeskCameraPreview: Sendable {
 
     /// The renderer may be fed from any thread, and is only touched with the lock held
     private struct Target: @unchecked Sendable {
-        var renderer: AVSampleBufferVideoRenderer?
+        let renderer: AVSampleBufferVideoRenderer
         /// Pictures build on each other, so showing them has to begin at a key frame
         var needsKeyFrame = true
     }
 
-    private let target = Mutex(Target())
+    private let targets = Mutex<[Target]>([])
 
     @MainActor
     func attach(_ layer: AVSampleBufferDisplayLayer) {
         let new = Target(renderer: layer.sampleBufferRenderer)
-        target.withLock { $0 = new }
+        targets.withLock { $0.append(new) }
     }
 
     @MainActor
     func detach(_ layer: AVSampleBufferDisplayLayer) {
         let renderer = ObjectIdentifier(layer.sampleBufferRenderer)
-        target.withLock { target in
-            // A newer view may already have taken over
-            guard target.renderer.map(ObjectIdentifier.init) == renderer else { return }
-            target = Target()
+        targets.withLock { targets in
+            targets.removeAll { ObjectIdentifier($0.renderer) == renderer }
         }
     }
 
     func show(_ frame: DeskCameraFrame) {
-        target.withLock { target in
-            guard let renderer = target.renderer else { return }
+        targets.withLock { targets in
+            for index in targets.indices {
+                let renderer = targets[index].renderer
+                if renderer.status == .failed || renderer.requiresFlushToResumeDecoding {
+                    renderer.flush()
+                    targets[index].needsKeyFrame = true
+                }
+                guard frame.isKeyFrame || !targets[index].needsKeyFrame,
+                      let sampleBuffer = try? frame.sampleBuffer(at: frame.arrivalTime, showsImmediately: true)
+                else { continue }
 
-            if renderer.status == .failed || renderer.requiresFlushToResumeDecoding {
-                renderer.flush()
-                target.needsKeyFrame = true
+                renderer.enqueue(sampleBuffer)
+                targets[index].needsKeyFrame = false
             }
-            guard frame.isKeyFrame || !target.needsKeyFrame,
-                  let sampleBuffer = try? frame.sampleBuffer(at: frame.arrivalTime, showsImmediately: true)
-            else { return }
-
-            renderer.enqueue(sampleBuffer)
-            target.needsKeyFrame = false
         }
     }
 }

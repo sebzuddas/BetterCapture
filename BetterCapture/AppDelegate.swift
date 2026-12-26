@@ -37,6 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         registerKeyboardShortcuts()
+        viewModel.recordingOverlay.deskCameraPair = deskCameraPair
 
         let compactBadge = CompactBadgeCoordinator(viewModel: viewModel, deskCamera: deskCamera)
         compactBadge.start()

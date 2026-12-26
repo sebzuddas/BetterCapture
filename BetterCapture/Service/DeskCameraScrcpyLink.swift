@@ -24,14 +24,19 @@ nonisolated struct DeskCameraScrcpyLink: DeskCameraLink {
         category: "DeskCameraScrcpyLink"
     )
 
-    func stream(_ lens: DeskCameraLens, onFrame: @escaping @Sendable (DeskCameraFrame) -> Void) async throws {
+    func stream(
+        _ lens: DeskCameraLens,
+        isZoomed: Bool,
+        onFrame: @escaping @Sendable (DeskCameraFrame) -> Void
+    ) async throws {
         let version = try await installedVersion()
         try await DeskCameraTools.startADBServer()
         let phone = try await DeskCameraTools.connectedPhone()
         let command = DeskCameraScrcpyCommand(
             version: version,
             connectionID: DeskCameraScrcpyCommand.makeConnectionID(),
-            lens: lens
+            lens: lens,
+            isZoomed: isZoomed
         )
 
         let adb = DeskCameraTools.adb
@@ -40,7 +45,7 @@ nonisolated struct DeskCameraScrcpyLink: DeskCameraLink {
             DeskCameraTools.scrcpyServer.path(percentEncoded: false), DeskCameraScrcpyCommand.serverPathOnPhone
         ])
         let forwarded = try await DeskCameraTools.run(adb, [
-            "-s", phone, "forward", "tcp:\(Self.port)", "localabstract:scrcpy_\(command.connectionID)"
+            "-s", phone, "forward", "tcp:\(Self.port)", "localabstract:scrcpy_00\(command.connectionID)"
         ])
         guard pushed.succeeded, forwarded.succeeded else {
             logger.error("adb failed: \(pushed.output) \(forwarded.output)")

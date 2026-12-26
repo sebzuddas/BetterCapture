@@ -8,9 +8,12 @@
 import SwiftUI
 
 /// The SwiftUI content view hosted inside the recording overlay panel.
-/// Shows a live preview and two action buttons: Start Recording and Dismiss.
+/// Shows a live preview and buttons to start recording or dismiss it, for the desk camera
+/// as well while a phone is connected.
 struct RecordingOverlayView: View {
     let viewModel: RecorderViewModel
+    let deskCameraPair: DeskCameraPairViewModel?
+    let onHeightChange: (CGFloat) -> Void
     let onDismiss: () -> Void
 
     @State private var currentPreview: NSImage?
@@ -18,10 +21,16 @@ struct RecordingOverlayView: View {
     var body: some View {
         VStack(spacing: 0) {
             previewArea
+            if let desk = deskCameraPair?.desk, desk.isPhoneAvailable {
+                DeskCameraPicture(viewModel: desk)
+                    .frame(height: 160)
+            }
             buttonRow
         }
         .padding(10)
         .padding(.top, 4)
+        .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGFloat.self, of: \.size.height, action: onHeightChange)
         .onChange(of: viewModel.previewService.previewImage) { _, newImage in
             currentPreview = newImage
         }
@@ -73,12 +82,31 @@ struct RecordingOverlayView: View {
 
     private var buttonRow: some View {
         VStack(spacing: 6) {
-            Button("Start Recording", systemImage: "record.circle") {
+            let offersDesk = deskCameraPair?.desk.isPhoneAvailable == true
+
+            Button(offersDesk ? "Record Screen" : "Start Recording", systemImage: "record.circle") {
                 Task {
                     await viewModel.startRecording()
                 }
             }
             .buttonStyle(OverlayButtonStyle(labelColor: .green, weight: .semibold))
+
+            if let deskCameraPair, offersDesk, !deskCameraPair.desk.isRecording {
+                Group {
+                    Button(deskCameraPair.desk.recordTitle, systemImage: "web.camera") {
+                        deskCameraPair.desk.startRecording()
+                        onDismiss()
+                    }
+
+                    Button("Record Both", systemImage: "record.circle") {
+                        Task {
+                            await deskCameraPair.startBoth()
+                        }
+                    }
+                }
+                .buttonStyle(OverlayButtonStyle(labelColor: .green, weight: .semibold))
+                .disabled(!deskCameraPair.desk.canStartRecording)
+            }
 
             Button("Dismiss") {
                 onDismiss()
@@ -94,6 +122,7 @@ struct RecordingOverlayView: View {
 private struct OverlayButtonStyle: ButtonStyle {
     let labelColor: Color
     var weight: Font.Weight = .medium
+    @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -105,5 +134,6 @@ private struct OverlayButtonStyle: ButtonStyle {
                 RoundedRectangle(cornerRadius: 7)
                     .fill(configuration.isPressed ? Color.gray.opacity(0.2) : Color.gray.opacity(0.12))
             )
+            .opacity(isEnabled ? 1 : 0.4)
     }
 }
