@@ -105,6 +105,12 @@ nonisolated struct DeskCameraScrcpyLink: DeskCameraLink {
         while ContinuousClock.now < deadline, server.isRunning {
             let connection = NWConnection(host: "127.0.0.1", port: Self.port, using: .tcp)
             connection.start(queue: .global(qos: .userInteractive))
+            // A refused connection may wait forever for the network to change
+            let timeout = Task {
+                try await Task.sleep(until: deadline)
+                connection.cancel()
+            }
+            defer { timeout.cancel() }
 
             let isReady = await withTaskCancellationHandler {
                 (try? await connection.receive(byteCount: 1)) != nil
