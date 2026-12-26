@@ -164,7 +164,7 @@ struct MenuBarView: View {
             }
             .padding(.bottom, 8)
         }
-        .frame(width: 320)
+        .modifier(MenuBarWindowLayout(width: 320))
         .background(.ultraThinMaterial)
     }
 }
@@ -336,6 +336,7 @@ struct ContentSelectionButton: View {
     private func triggerAction() {
         switch mode {
         case .pickContent:
+            onDismissPanel?()
             viewModel.presentPicker()
         case .selectArea:
             onDismissPanel?()
