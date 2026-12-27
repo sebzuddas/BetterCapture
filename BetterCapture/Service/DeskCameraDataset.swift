@@ -155,14 +155,15 @@ nonisolated struct DeskCameraDataset: Sendable {
         return name
     }
 
-    // MARK: - Private
-
-    private func write(_ record: DeskCameraPhotoRecord) throws {
+    /// Saves only the record itself
+    func write(_ record: DeskCameraPhotoRecord) throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         encoder.dateEncodingStrategy = .iso8601
         try encoder.encode(record).write(to: recordURL(id: record.id), options: .atomic)
     }
+
+    // MARK: - Private
 
     private func url(_ kind: String, _ file: String) -> URL {
         folder.appending(path: kind).appending(path: file)

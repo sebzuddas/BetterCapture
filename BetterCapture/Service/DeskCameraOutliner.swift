@@ -14,7 +14,7 @@ nonisolated enum DeskCameraOutliner {
     private static let minimumArea = 40.0
     /// How far an outline may be from the pixels that it follows, in millimetres
     private static let tolerance = 0.15
-    /// Vision needs to see some of the mat around an object, in millimetres
+    /// How much of the mat to show Vision around a box, in millimetres
     private static let surroundings = 12.0
     /// The paper around each marker is about 5 mm wide, plus some room for error
     private static let markerMargin = 7.0
@@ -22,16 +22,35 @@ nonisolated enum DeskCameraOutliner {
     /// - Parameters:
     ///   - flat: The flattened picture
     ///   - record: What is known about the picture
-    ///   - area: The only part to look at, in millimetres, or `nil` for the whole grid
+    ///   - area: The only part to look at, in millimetres, or `nil` for the whole mat
     /// - Returns: The largest object first
     @concurrent
     static func outlines(
         in flat: CGImage, record: DeskCameraPhotoRecord, area: CGRect? = nil
     ) async throws -> [DeskCameraOutline] {
+        if let area {
+            // Vision needs to see some of the mat around an object
+            return try outlines(in: flat, record: record, within: area.insetBy(dx: -surroundings, dy: -surroundings))
+                .filter { area.contains($0.centre) }
+        }
+        // Objects may reach over the grid's edge. Vision sometimes finds in one of the two what it misses in
+        // the other, such as clear pens
+        let mat = DeskCameraMatLayout.standard.outline.insetBy(dx: 2, dy: 2)
+        let onMat = try outlines(in: flat, record: record, within: mat)
+        let onGrid = try outlines(in: flat, record: record, within: DeskCameraMatLayout.grid)
+        let missed = onGrid.filter { new in
+            !onMat.contains { CGRect(around: $0.outer).intersects(CGRect(around: new.outer))
+                && ($0.contains(new.centre) || new.contains($0.centre) || new.outer.contains(where: $0.contains)) }
+        }
+        return (onMat + missed).sorted { $0.area > $1.area }
+    }
+
+    private static func outlines(
+        in flat: CGImage, record: DeskCameraPhotoRecord, within wanted: CGRect
+    ) throws -> [DeskCameraOutline] {
         let scale = record.flatPixelsPerMillimetre
         let origin = CGPoint(x: record.flatOrigin[0], y: record.flatOrigin[1])
         let picture = CGRect(x: 0, y: 0, width: flat.width, height: flat.height)
-        let wanted = area?.insetBy(dx: -surroundings, dy: -surroundings) ?? DeskCameraMatLayout.grid
         let crop = CGRect(
             x: (wanted.minX - origin.x) * scale, y: (wanted.minY - origin.y) * scale,
             width: wanted.width * scale, height: wanted.height * scale
@@ -86,7 +105,7 @@ nonisolated enum DeskCameraOutliner {
                     $0.count >= 3 && DeskCameraOutline(outer: $0).area > 5
                 })
         }
-        .filter { $0.outer.count >= 3 && $0.area > minimumArea && area?.contains($0.centre) ?? true }
+        .filter { $0.outer.count >= 3 && $0.area > minimumArea }
         .sorted { $0.area > $1.area }
     }
 

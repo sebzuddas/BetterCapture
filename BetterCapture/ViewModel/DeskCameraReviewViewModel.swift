@@ -29,6 +29,9 @@ final class DeskCameraReviewViewModel {
     private(set) var objects: [DeskCameraObject] = []
     private(set) var names: [String] = []
     private(set) var isFinding = false
+    private(set) var isExporting = false
+    /// What became of the last export
+    private(set) var export: DeskCameraYOLOExport.Result?
     private(set) var message: String?
     /// The corners of an outline that is being drawn, in millimetres, or `nil` if none is
     private(set) var drawing: [CGPoint]?
@@ -164,6 +167,28 @@ final class DeskCameraReviewViewModel {
         add(object)
     }
 
+    // MARK: - Exporting
+
+    func exportYOLO(_ style: DeskCameraYOLOLabel.Style) async {
+        guard !isExporting else { return }
+        commitName()
+        (message, export) = (nil, nil)
+        isExporting = true
+        defer { isExporting = false }
+        await lastSave?.value
+
+        let dataset = camera.dataset
+        _ = camera.settings.startAccessingOutputDirectory()
+        defer { camera.settings.stopAccessingOutputDirectory() }
+        do {
+            export = try await DeskCameraYOLOExport.export(dataset, style: style)
+            // The export noted what each photo is for, which the next change must not undo
+            if let id = record?.id { record?.split = try dataset.record(id: id).split }
+        } catch {
+            report(error)
+        }
+    }
+
     // MARK: - Drawing
 
     func setDrawing(_ isDrawing: Bool) {
@@ -242,6 +267,12 @@ final class DeskCameraReviewViewModel {
         commitName()
     }
 
+    /// Says whether a photo without objects is meant to show the bare mat
+    func setEmptyMat(_ isEmptyMat: Bool) {
+        record?.isEmptyMat = isEmptyMat ? true : nil
+        save()
+    }
+
     func deleteSelected() {
         guard let selectedID else { return }
         objects.removeAll { $0.id == selectedID }
@@ -256,6 +287,7 @@ final class DeskCameraReviewViewModel {
         guard var record else { return }
         objects = objects.map(record.measured)
         record.objects = objects
+        if !objects.isEmpty { record.isEmptyMat = nil }
         self.record = record
         if let selected, let name = selected.name {
             lastDetails = (name, selected.height, selected.isRound)

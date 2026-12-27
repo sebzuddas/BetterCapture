@@ -24,6 +24,9 @@ struct DeskCameraReviewView: View {
                 } else {
                     ContentUnavailableView("No Photos Yet", systemImage: "camera", description: Text("Turn on Mat and take a photo."))
                 }
+                if let export = viewModel.export {
+                    DeskCameraExportSummary(export: export)
+                }
                 Text(viewModel.message ?? hint)
                     .font(.callout)
                     .foregroundStyle(viewModel.message == nil ? Color.secondary : .orange)
@@ -51,6 +54,12 @@ struct DeskCameraReviewView: View {
                     .help("Command-Return")
                     if case .failed(let error) = camera.photoStatus {
                         Text(error.localizedDescription).foregroundStyle(.orange)
+                    }
+                }
+                if viewModel.objects.isEmpty, let record = viewModel.record, !viewModel.isFinding {
+                    Section {
+                        Toggle("This is the empty mat", isOn: Binding { record.isEmptyMat == true } set: { viewModel.setEmptyMat($0) })
+                            .help("Exports the photo as an example with nothing on it. Only for a mat that is truly empty")
                     }
                 }
                 if !viewModel.objects.isEmpty {
@@ -92,11 +101,16 @@ struct DeskCameraReviewView: View {
                     .help("Look for all objects again. This replaces the outlines and names on this photo")
                 Button("Show in Finder", systemImage: "folder", action: showInFinder)
                     .help("Show the CAD files in the Finder")
+                Menu("Export YOLO", systemImage: "square.and.arrow.up") {
+                    Button("With Outlines") { Task { await viewModel.exportYOLO(.outlines) } }
+                    Button("With Boxes") { Task { await viewModel.exportYOLO(.boxes) } }
+                }
+                .help("Make a folder from all named photos, ready for training")
                 Button("Delete Photo", systemImage: "trash") { Task { await viewModel.trashPhoto() } }
                     .help("Move this photo and its files to the Trash")
             }
         }
-        .disabled(viewModel.isFinding)
+        .disabled(viewModel.isFinding || viewModel.isExporting)
         .navigationTitle("Mat Photos")
         .navigationSubtitle(viewModel.position.map { "\($0 + 1) of \(viewModel.ids.count)" } ?? "")
         .task { await viewModel.showNewest() }

@@ -17,6 +17,12 @@ nonisolated struct DeskCameraPhotoRecord: Codable, Equatable, Sendable {
         case markers
     }
 
+    /// What a photo is for when training a model
+    enum Split: String, Codable, CaseIterable, Sendable {
+        case train
+        case val
+    }
+
     struct Picture: Codable, Equatable, Sendable {
         let file: String
         let width: Int
@@ -48,8 +54,12 @@ nonisolated struct DeskCameraPhotoRecord: Codable, Equatable, Sendable {
     let averageError: Double
     /// Each visible marker's corners in photo pixels, by its number. May be outside the photo
     let markers: [String: [[Double]]]
-    /// The largest first. `nil` until someone looked for them, and empty for a photo of the bare mat
+    /// The largest first. `nil` until someone looked for them
     var objects: [DeskCameraObject]?
+    /// Whether the user said that this photo shows the bare mat, which helps against false finds
+    var isEmptyMat: Bool?
+    /// Decided by the first YOLO export, and kept so that a model is never tested with what it learned from
+    var split: Split?
 
     /// From photo pixels to millimetres on the mat
     var transform: DeskCameraTransform {

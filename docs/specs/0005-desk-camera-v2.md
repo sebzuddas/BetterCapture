@@ -56,12 +56,12 @@ Phone, 4K -> Mac -> find markers -> 9:16 frame -> live view
 - D10. Photos can't be taken while a desk video is recording.
 
 ### Outlines and names
-- D11. Suggest outlines with Vision's foreground mask. If an object is missed or only partly found, dragging a box around it runs Vision again on just that part. Dragging its points corrects it, and it can be drawn from scratch. This happens on the flattened picture, in a **Mat Photos** window that can also take photos. A photo with a single object starts with the last name and height.
+- D11. Suggest outlines with Vision's foreground mask, from the whole mat and again from the grid alone, since each finds things that the other misses. If an object is missed or only partly found, dragging a box around it runs Vision again on just that part. Dragging its points corrects it, and it can be drawn from scratch. This happens on the flattened picture, in a **Mat Photos** window that can also take photos. A photo with a single object starts with the last name and height.
 - D12. Several objects per photo are allowed, inside the mat and not touching each other or a marker. Each has its own outline, name and height.
 - D12a. Outlines include holes, such as the finger holes in scissors. DXF and `.scad` keep them. YOLO labels can't describe holes, so export only the outer edge and say so in the export.
 - D13. Names come from a list that can be added to. A name keeps its number for good, because YOLO labels refer to it.
 - D14. Height in mm is optional. Flattening is only true at mat level: from 650 mm up, the top of a 20 mm tall object looks about 3% too big. With a height, correct for that. For round things such as pens, use half the height, where they are widest. Without one, mark the measurements as "at mat level".
-- D15. A photo of the empty mat can be saved without an outline, as a background example.
+- D15. A photo of the empty mat can be saved without an outline, as a background example. It only counts as one if the user says so, since a photo with a hand or a missed object has no outlines either.
 
 ### Files
 - D16. Keep everything in `BetterCapture_Dataset` in the output folder. The record is the master copy, and everything else except the photo can be made again from it:
@@ -83,8 +83,8 @@ exports/             YOLO exports
 - D19. Make a new folder on each export, in the Ultralytics segmentation layout: `images/train`, `images/val`, `labels/train`, `labels/val` and `data.yaml`. Offer plain boxes too, made from the outlines.
 - D20. Use the 9:16 photos rather than the flattened ones, because they match what a camera sees later.
 - D21. Fill everything outside the mat with grey in exported images. Tools lying beside the mat would otherwise count as unlabelled examples.
-- D22. Put 20% of each name's photos in `val`. The same photo always lands on the same side.
-- D23. Leave out photos without a name, and say how many.
+- D22. Put 20% of each name's photos in `val`, rounded up, beginning with the second. The first export notes each photo's side in its record, so it never changes.
+- D23. Leave out photos with an unnamed object or with no objects, and say how many.
 
 ### Video
 - D24. Recording in Mat mode saves the 9:16 frame at 1080x1920 and follows the mat. It has to be encoded again on the Mac, with the codec, container and quality from the video settings. Recording without Mat mode stays as in v1.
@@ -122,7 +122,7 @@ Make each step work on the real phone before starting the next. Commit after eac
 2. **(Done) Mat frame.** The 9:16 frame in the live view, following the mat. Desk recording is off in Mat mode until step 6.
 3. **(Done) Photo.** Photo, flattened copy and record.
 4. **(Done) Outline and name.** Suggest, correct, name, and save the DXF and `.scad`. **Usable for CAD from here.**
-5. **YOLO export.**
+5. **(Done) YOLO export.** Checked with Ultralytics 8.4.263: one round of training with outlines and one with boxes.
 6. **Video that follows the mat.** It needs only step 2, so it can be moved earlier. **This completes v2.**
 
 ## Done when
