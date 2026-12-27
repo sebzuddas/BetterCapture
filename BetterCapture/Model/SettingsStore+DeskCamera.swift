@@ -157,6 +157,22 @@ extension SettingsStore {
         }
     }
 
+    /// How the Mac compresses the frame around the mat.
+    ///
+    /// It needs less than the phone does for the same picture. On real footage, 3 Mbps of H.264 and
+    /// 2 Mbps of H.265 looked the same as 60, so 20 minutes take about half a gigabyte or less.
+    var deskCameraMatEncoding: DeskCameraEncoding {
+        switch (videoCodec, videoQuality) {
+        case (.hevc, .low): DeskCameraEncoding(codec: .hevc, bitRate: 1_500_000)
+        case (.hevc, .medium): DeskCameraEncoding(codec: .hevc, bitRate: 2_000_000)
+        case (.hevc, .high): DeskCameraEncoding(codec: .hevc, bitRate: 4_000_000)
+        case (.h264, .low): DeskCameraEncoding(codec: .h264, bitRate: 2_000_000)
+        case (.h264, .medium): DeskCameraEncoding(codec: .h264, bitRate: 3_000_000)
+        case (.h264, .high), (.proRes422, _), (.proRes4444, _):
+            DeskCameraEncoding(codec: .h264, bitRate: 6_000_000)
+        }
+    }
+
     /// Returns the full output URL for a new desk recording
     func generateDeskCameraOutputURL() -> URL {
         let formatter = DateFormatter()

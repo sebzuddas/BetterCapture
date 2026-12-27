@@ -67,14 +67,6 @@ struct DeskCameraSection: View {
 
             DeskCameraRecordButton(viewModel: viewModel)
 
-            if settings.isDeskCameraMatOn {
-                Text("Turn off Mat to record. Recording with it comes later.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 12)
-            }
-
             if viewModel.isRecording, settings.deskCameraMode == .timelapse {
                 Text("Timelapse so far: \(viewModel.formattedTimelapseDuration)")
                     .font(.callout)

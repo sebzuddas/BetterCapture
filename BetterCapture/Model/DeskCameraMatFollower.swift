@@ -63,7 +63,7 @@ nonisolated struct DeskCameraMatFollower: Sendable {
     }
 }
 
-private nonisolated extension CGRect {
+nonisolated extension CGRect {
 
     /// How far the edges are apart at most
     func distance(to other: CGRect) -> Double {

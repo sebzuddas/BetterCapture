@@ -54,7 +54,7 @@ final class DeskCameraViewModel {
     }
 
     var canStartRecording: Bool {
-        status == .live && !isRecording && !settings.isDeskCameraMatOn
+        status == .live && !isRecording
     }
 
     var canTakePhoto: Bool {
@@ -105,6 +105,8 @@ final class DeskCameraViewModel {
     @ObservationIgnored private nonisolated let clock = Mutex(DeskCameraClock())
     /// Receives the frames as well while recording
     @ObservationIgnored private nonisolated let recorder = Mutex<DeskCameraRecorder?>(nil)
+    /// Stands between the phone and the recorder in Mat mode
+    @ObservationIgnored private nonisolated let transcoder = Mutex<DeskCameraMatTranscoder?>(nil)
     @ObservationIgnored private var recordingTask: Task<Void, Never>?
     /// Keeps the Mac awake while recording
     @ObservationIgnored private var activity: (any NSObjectProtocol)?
@@ -217,11 +219,23 @@ final class DeskCameraViewModel {
         _ = settings.startAccessingOutputDirectory()
         let newRecorder = DeskCameraRecorder(
             url: settings.generateDeskCameraOutputURL(),
-            quarterTurns: settings.deskCameraQuarterTurns,
+            // Mat mode turns the picture itself
+            quarterTurns: mat == nil ? settings.deskCameraQuarterTurns : 0,
             recordsSound: recordsSound,
             videoDelay: settings.deskCameraVideoDelay,
             timelapseSpeed: settings.deskCameraMode == .timelapse ? settings.deskCameraTimelapseSpeed : nil
         )
+        let newTranscoder = mat.map { mat in
+            DeskCameraMatTranscoder(
+                frame: mat.frame.rect, quarterTurns: settings.deskCameraQuarterTurns,
+                encoding: settings.deskCameraMatEncoding,
+                // A timelapse is made of key frames, so it needs them all
+                keyFrameInterval: settings.deskCameraMode == .timelapse ? 1 : 2
+            ) { frame, clockOffset in
+                newRecorder.append(frame, clockOffset: clockOffset)
+            }
+        }
+        transcoder.withLock { $0 = newTranscoder }
         recorder.withLock { $0 = newRecorder }
         isRecording = true
         isMissingSound = false
@@ -258,9 +272,14 @@ final class DeskCameraViewModel {
             return recorder
         }
         guard let stopped else { return }
+        let stoppedTranscoder = transcoder.withLock { transcoder in
+            defer { transcoder = nil }
+            return transcoder
+        }
 
         timerTask?.cancel()
         await stopMicrophone()
+        await stoppedTranscoder?.finish()
         let isComplete = await stopped.finish()
         let url = stopped.url
         let fileExists = FileManager.default.fileExists(atPath: url.path(percentEncoded: false))
@@ -397,6 +416,7 @@ final class DeskCameraViewModel {
         matTracker?.update(with: result.markers, buffer: settings.deskCameraMatBuffer, at: result.time)
         // Leaves the views alone while nothing moves
         if mat != matTracker?.view { mat = matTracker?.view }
+        if let mat { transcoder.withLock { $0 }?.follow(mat.frame.rect) }
     }
 
     /// Starts, stops or switches the stream to match what is needed now
@@ -471,7 +491,11 @@ final class DeskCameraViewModel {
                     clock.add(phoneTime: frame.phoneTime.seconds, arrivalTime: frame.arrivalTime.seconds)
                     return clock.offset ?? 0
                 }
-                self.recorder.withLock { $0 }?.append(frame, clockOffset: clockOffset)
+                if let transcoder = self.transcoder.withLock({ $0 }) {
+                    transcoder.add(frame, clockOffset: clockOffset)
+                } else {
+                    self.recorder.withLock { $0 }?.append(frame, clockOffset: clockOffset)
+                }
             }
         } catch {
             guard !Task.isCancelled else { return }

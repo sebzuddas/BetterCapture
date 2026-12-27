@@ -53,7 +53,7 @@ Phone, 4K -> Mac -> find markers -> 9:16 frame -> live view
 ### Photos
 - D8. **Photo** saves the 9:16 frame from the full 4K picture. It needs at least three visible markers, and waits up to 5 seconds until the mat looks the same in two pictures a second apart. Movement beside the mat doesn't matter.
 - D9. Also save a flattened copy, as if seen from straight above, at a fixed scale of 5 pixels per mm.
-- D10. Photos can't be taken while a desk video is recording.
+- D10. Photos can be taken while Mat mode records, since both use the same 4K stream.
 
 ### Outlines and names
 - D11. Suggest outlines with Vision's foreground mask, from the whole mat and again from the grid alone, since each finds things that the other misses. If an object is missed or only partly found, dragging a box around it runs Vision again on just that part. Dragging its points corrects it, and it can be drawn from scratch. This happens on the flattened picture, in a **Mat Photos** window that can also take photos. A photo with a single object starts with the last name and height.
@@ -87,7 +87,15 @@ exports/             YOLO exports
 - D23. Leave out photos with an unnamed object or with no objects, and say how many.
 
 ### Video
-- D24. Recording in Mat mode saves the 9:16 frame at 1080x1920 and follows the mat. It has to be encoded again on the Mac, with the codec, container and quality from the video settings. Recording without Mat mode stays as in v1.
+- D24. Recording in Mat mode saves the 9:16 frame at 1080x1920 and follows the mat. It has to be encoded again on the Mac, with the codec, container and quality from the video settings. The 4K picture is never saved: the frame holds only about 1,150 x 2,050 of its pixels, so a larger file would show hardly more. Recording without Mat mode stays as in v1.
+- D25. Files stay small. In Mat mode, 20 minutes take at most 0.9 GB, plus about 20 MB of sound:
+
+| Quality | H.264 | H.265 |
+|---|---|---|
+| Low | 2 Mbps, 0.3 GB | 1.5 Mbps, 0.23 GB |
+| Medium | 3 Mbps, 0.45 GB | 2 Mbps, 0.3 GB |
+| High | 6 Mbps, 0.9 GB | 4 Mbps, 0.6 GB |
+
 
 ## Decisions
 
@@ -119,11 +127,11 @@ Seven 4K photos, flattened with marker positions learned from the first one.
 Make each step work on the real phone before starting the next. Commit after each.
 
 1. **(Done) Trial, outside the app.** About 10 photos: the empty mat, the calipers set to 50.00 mm in the middle and near two corners, then scissors, pens and wire cutters. Report the measuring error, whether the lens needs correcting, and how many outlines needed fixing with each method. **Stop here and decide whether to go on.**
-2. **(Done) Mat frame.** The 9:16 frame in the live view, following the mat. Desk recording is off in Mat mode until step 6.
+2. **(Done) Mat frame.** The 9:16 frame in the live view, following the mat. 
 3. **(Done) Photo.** Photo, flattened copy and record.
 4. **(Done) Outline and name.** Suggest, correct, name, and save the DXF and `.scad`. **Usable for CAD from here.**
 5. **(Done) YOLO export.** Checked with Ultralytics 8.4.263: one round of training with outlines and one with boxes.
-6. **Video that follows the mat.** It needs only step 2, so it can be moved earlier. **This completes v2.**
+6. **(Done, long recording still to be tried) Video that follows the mat.** A 3-minute recording took 67 MB, dropped no frames and left the phone's temperature unchanged. **This completes v2.**
 
 ## Done when
 

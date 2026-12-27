@@ -3,7 +3,7 @@
 //  BetterCapture
 //
 
-/// How the phone compresses its picture, which is also how it ends up in the file
+/// How the picture is compressed in the file. The phone does it, except in Mat mode, where the Mac does.
 nonisolated struct DeskCameraEncoding: Equatable, Sendable {
 
     enum Codec: Sendable {
