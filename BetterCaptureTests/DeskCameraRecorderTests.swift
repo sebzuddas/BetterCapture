@@ -75,6 +75,40 @@ struct DeskCameraRecorderTests {
         #expect(frame == CGRect(x: 0, y: 0, width: width, height: height))
     }
 
+    @Test(arguments: [kCMVideoCodecType_H264, kCMVideoCodecType_HEVC])
+    func writesMP4(codec: CMVideoCodecType) async throws {
+        let url = url.deletingPathExtension().appendingPathExtension("mp4")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let recorder = DeskCameraRecorder(url: url, quarterTurns: 0)
+        try DeskCameraFrameFixtures.frames(count: 60, codec: codec).forEach { recorder.append($0) }
+        #expect(await recorder.finish())
+
+        let start = try Data(contentsOf: url).prefix(12)
+        #expect(String(decoding: start.dropFirst(4), as: UTF8.self) != "ftypqt  ")
+        let asset = AVURLAsset(url: url)
+        let track = try #require(try await asset.loadTracks(withMediaType: .video).first)
+        #expect(try await track.load(.formatDescriptions).first?.mediaSubType.rawValue == codec)
+        #expect(try sampleTimes(of: track, in: asset).count == 60)
+    }
+
+    @MainActor
+    @Test func followsTheVideoSettings() throws {
+        let defaults = try #require(UserDefaults(suiteName: "DeskCameraRecorderTests.\(UUID().uuidString)"))
+        let settings = SettingsStore(defaults: defaults)
+        settings.videoCodec = .h264
+        settings.containerFormat = .mp4
+        #expect(settings.generateDeskCameraOutputURL().pathExtension == "mp4")
+        #expect(settings.deskCameraEncoding == DeskCameraEncoding(codec: .h264, bitRate: 5_000_000))
+
+        settings.videoCodec = .hevc
+        settings.videoQuality = .high
+        #expect(settings.deskCameraEncoding == DeskCameraEncoding(codec: .hevc, bitRate: 8_000_000))
+
+        // The phone can't make ProRes
+        settings.videoCodec = .proRes422
+        #expect(settings.deskCameraEncoding == DeskCameraEncoding(codec: .h264, bitRate: 16_000_000))
+    }
+
     @MainActor
     @Test func namesFilesAfterTheDesk() throws {
         let defaults = try #require(UserDefaults(suiteName: "DeskCameraRecorderTests.\(UUID().uuidString)"))

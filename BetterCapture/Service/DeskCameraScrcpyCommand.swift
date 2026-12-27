@@ -16,32 +16,36 @@ nonisolated struct DeskCameraScrcpyCommand {
     /// The brackets keep the pattern from finding the shell that runs it.
     static let processPattern = "'[s]crcpy.Server .* audio=0'"
 
+    /// Stands in for `app_process` to keep the command short
+    private static let processName = "s"
+
     let version: String
     let options: DeskCameraOptions
 
     /// The arguments for `adb shell`
     var shellArguments: [String] {
-        ["CLASSPATH=\(Self.serverPathOnPhone)"] + serverCommand
+        ["CLASSPATH=\(Self.serverPathOnPhone)", "exec", "-a", Self.processName, "app_process"]
+            + serverCommand.dropFirst()
     }
 
-    /// The server's command line.
+    /// The server's command line, as the phone sees it.
     ///
-    /// Samsung's encoder setup crashes when this is too long: 253 characters works and 260
+    /// Samsung's encoder setup crashes when this is too long: 253 characters works and 255
     /// doesn't. Options that match scrcpy's defaults are therefore left out, and `0` stands for `false`.
     var serverCommand: [String] {
         [
-            "app_process", "/", "com.genymobile.scrcpy.Server", version,
+            Self.processName, "/", "com.genymobile.scrcpy.Server", version,
             "tunnel_forward=true",
             "audio=0",
             "control=0",
             "video_source=camera",
             "camera_id=\(options.lens.cameraID)",
             "camera_size=\(cameraSize)",
-            "video_bit_rate=16000000",
             // Half of the wanted second, because scrcpy tells the encoder to expect
-            // twice the frame rate the camera delivers
-            "video_codec_options=i-frame-interval:float=.5"
-        ] + crop + (options.isTorchOn ? ["camera_torch=true"] : [])
+            // twice the frame rate the camera delivers.
+            // The bitrate is shorter here than as `video_bit_rate`
+            "video_codec_options=i-frame-interval:float=.5,bitrate=\(options.encoding.bitRate)"
+        ] + (options.encoding.codec == .hevc ? ["video_codec=h265"] : []) + crop + (options.isTorchOn ? ["camera_torch=true"] : [])
     }
 
     private var cameraSize: String {

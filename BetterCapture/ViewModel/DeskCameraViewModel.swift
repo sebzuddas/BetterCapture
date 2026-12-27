@@ -128,6 +128,7 @@ final class DeskCameraViewModel {
         self.audioLevelMonitor = audioLevelMonitor
         self.permissionService = permissionService
         self.link = link
+        observeEncoding()
     }
 
     // MARK: - Choices
@@ -314,12 +315,28 @@ final class DeskCameraViewModel {
 
     // MARK: - Streaming
 
+    /// Follows the codec and quality settings, which can change while the picture is showing
+    private func observeEncoding() {
+        withObservationTracking {
+            _ = settings.deskCameraEncoding
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.observeEncoding()
+                self?.updateStream()
+            }
+        }
+    }
+
     /// Starts, stops or switches the stream to match what is needed now
     private func updateStream() {
-        let options = viewerCount > 0 || isRecording ? DeskCameraOptions(
+        // Restarting the camera would end the recording. This runs again once it has stopped
+        guard !isRecording else { return }
+
+        let options = viewerCount > 0 ? DeskCameraOptions(
             lens: settings.deskCameraLens,
             zoomArea: settings.isDeskCameraZoomed ? settings.deskCameraZoomArea : nil,
-            isTorchOn: isTorchOn
+            isTorchOn: isTorchOn,
+            encoding: settings.deskCameraEncoding
         ) : nil
         guard options != streamingOptions else { return }
         streamingOptions = options

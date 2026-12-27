@@ -35,11 +35,14 @@ struct DeskCameraToolsTests {
     }
 
     /// A longer command crashes the phone's encoder, see ``DeskCameraScrcpyCommand/serverCommand``
-    @Test(arguments: DeskCameraLens.allCases)
-    func keepsServerCommandShort(lens: DeskCameraLens) {
+    @Test(arguments: DeskCameraLens.allCases, [
+        DeskCameraEncoding(codec: .h264, bitRate: 16_000_000), DeskCameraEncoding(codec: .hevc, bitRate: 8_000_000)
+    ])
+    func keepsServerCommandShort(lens: DeskCameraLens, encoding: DeskCameraEncoding) {
         let command = DeskCameraScrcpyCommand(
             version: "5.2",
-            options: DeskCameraOptions(lens: lens, zoomArea: DeskCameraZoomArea(x: 1, y: 1), isTorchOn: true))
+            options: DeskCameraOptions(
+                lens: lens, zoomArea: DeskCameraZoomArea(x: 1, y: 1), isTorchOn: true, encoding: encoding))
         #expect(command.serverCommand.joined(separator: " ").count <= 253)
     }
 

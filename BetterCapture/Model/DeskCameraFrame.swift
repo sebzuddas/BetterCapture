@@ -10,7 +10,7 @@ import CoreMedia
 /// Only the buffers' contents are shared between threads, and those never change once
 /// the frame exists, which is what makes this type `Sendable`.
 nonisolated struct DeskCameraFrame: @unchecked Sendable {
-    /// The picture as length-prefixed H.264
+    /// The picture as length-prefixed H.264 or H.265
     let data: CMBlockBuffer
     let format: CMVideoFormatDescription
     let isKeyFrame: Bool

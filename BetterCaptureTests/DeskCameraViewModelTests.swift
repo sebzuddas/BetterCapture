@@ -25,6 +25,7 @@ struct DeskCameraViewModelTests {
             onFrame: @escaping @Sendable (DeskCameraFrame) -> Void
         ) async throws {
             let name = options.lens.rawValue + (options.zoomArea.map { $0 == .init() ? " 2x" : " 2x moved" } ?? "") + (options.isTorchOn ? " light" : "")
+                + (options.encoding.codec == .h264 ? " H.264" : "")
             events.withLock { $0.append("open \(name)") }
             defer { events.withLock { $0.append("close \(name)") } }
             if let error { throw error }
@@ -91,6 +92,18 @@ struct DeskCameraViewModelTests {
         #expect(try await link.waitForEvents(count: 3) == ["open main", "close main", "open main 2x"])
         viewModel.setTorchOn(true)
         #expect(try await link.waitForEvents(count: 5).suffix(2) == ["close main 2x", "open main 2x light"])
+        viewModel.endViewing()
+    }
+
+    @Test func changingTheCodecRestartsTheCamera() async throws {
+        let settings = try makeSettings()
+        let link = FakeLink()
+        let viewModel = makeViewModel(settings: settings, link: link)
+
+        viewModel.beginViewing()
+        _ = try await link.waitForEvents(count: 1)
+        settings.videoCodec = .h264
+        #expect(try await link.waitForEvents(count: 3) == ["open main", "close main", "open main H.264"])
         viewModel.endViewing()
     }
 

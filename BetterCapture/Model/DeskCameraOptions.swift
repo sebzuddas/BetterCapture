@@ -9,4 +9,5 @@ nonisolated struct DeskCameraOptions: Equatable, Sendable {
     /// The area to zoom in to at 2x, if any
     var zoomArea: DeskCameraZoomArea?
     var isTorchOn = false
+    var encoding = DeskCameraEncoding()
 }

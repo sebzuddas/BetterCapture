@@ -503,6 +503,13 @@ struct VideoSettingsSection: View {
                 isOn: $settings.captureHDR,
                 isDisabled: !settings.videoCodec.supportsHDR
             )
+
+            Text("The desk camera uses the same codec, container and quality, always at 30 fps. It records H.264 instead of ProRes.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 12)
         }
     }
 }

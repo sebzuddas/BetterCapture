@@ -183,7 +183,7 @@ nonisolated final class DeskCameraRecorder: Sendable {
     // MARK: - Private
 
     private func start(with frame: DeskCameraFrame, state: inout State) throws {
-        let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
+        let writer = try AVAssetWriter(outputURL: url, fileType: url.pathExtension == "mp4" ? .mp4 : .mov)
         writer.movieFragmentInterval = timelapseSpeed == nil ? Self.fragmentInterval : Self.timelapseFragmentInterval
 
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: nil, sourceFormatHint: frame.format)

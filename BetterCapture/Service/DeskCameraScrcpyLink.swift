@@ -56,7 +56,7 @@ nonisolated struct DeskCameraScrcpyLink: DeskCameraLink {
 
         var failure: (any Error)?
         do {
-            try await receiveFrames(from: server, version: version, onFrame: onFrame)
+            try await receiveFrames(from: server, codec: options.encoding.codec, version: version, onFrame: onFrame)
         } catch {
             failure = error
         }
@@ -135,6 +135,7 @@ nonisolated struct DeskCameraScrcpyLink: DeskCameraLink {
 
     private func receiveFrames(
         from server: DeskCameraServerProcess,
+        codec: DeskCameraEncoding.Codec,
         version: String,
         onFrame: @Sendable (DeskCameraFrame) -> Void
     ) async throws {
@@ -165,7 +166,7 @@ nonisolated struct DeskCameraScrcpyLink: DeskCameraLink {
 
                 switch header.kind {
                 case .config:
-                    format = DeskCameraH264.formatDescription(from: payload)
+                    format = DeskCameraH264.formatDescription(from: payload, codec: codec)
                 case .frame(let isKeyFrame, let microseconds):
                     let data = DeskCameraH264.lengthPrefixed(payload)
                     guard let format, !data.isEmpty else {

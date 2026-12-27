@@ -5,11 +5,13 @@
 
 import CoreMedia
 
-/// Converts the phone's Annex B H.264 to the length-prefixed form Apple's video APIs use
+/// Converts the phone's Annex B H.264 or H.265 to the length-prefixed form Apple's video APIs use
 nonisolated enum DeskCameraH264 {
 
     private static let sequenceParameterSet: UInt8 = 7
     private static let pictureParameterSet: UInt8 = 8
+    /// H.265's video, sequence and picture parameter sets
+    private static let hevcParameterSets: [UInt8] = [32, 33, 34]
 
     /// The NAL units in Annex B data, without their start codes
     static func nalUnits(in data: Data) -> [Data] {
@@ -49,13 +51,26 @@ nonisolated enum DeskCameraH264 {
         }
     }
 
-    /// The format described by a config packet, or `nil` if it lacks a usable SPS and PPS
-    static func formatDescription(from config: Data) -> CMVideoFormatDescription? {
+    /// The format described by a config packet, or `nil` if it lacks a usable parameter set
+    static func formatDescription(
+        from config: Data, codec: DeskCameraEncoding.Codec = .h264
+    ) -> CMVideoFormatDescription? {
         let units = nalUnits(in: config)
-        guard let sps = units.first(where: { $0[$0.startIndex] & 0x1F == sequenceParameterSet }),
-              let pps = units.first(where: { $0[$0.startIndex] & 0x1F == pictureParameterSet }) else { return nil }
 
-        return try? CMVideoFormatDescription(h264ParameterSets: [sps, pps], nalUnitHeaderLength: 4)
+        switch codec {
+        case .h264:
+            let sets = [sequenceParameterSet, pictureParameterSet].compactMap { type in
+                units.first { $0[$0.startIndex] & 0x1F == type }
+            }
+            guard sets.count == 2 else { return nil }
+            return try? CMVideoFormatDescription(h264ParameterSets: sets, nalUnitHeaderLength: 4)
+        case .hevc:
+            let sets = hevcParameterSets.compactMap { type in
+                units.first { $0[$0.startIndex] >> 1 & 0x3F == type }
+            }
+            guard sets.count == hevcParameterSets.count else { return nil }
+            return try? CMVideoFormatDescription(hevcParameterSets: sets, nalUnitHeaderLength: 4)
+        }
     }
 
     /// Copies data into a block buffer that owns its memory

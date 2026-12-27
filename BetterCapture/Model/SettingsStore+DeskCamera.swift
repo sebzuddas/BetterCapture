@@ -101,12 +101,28 @@ extension SettingsStore {
         }
     }
 
+    /// How the phone compresses its picture, following the codec and quality chosen for screen recordings.
+    ///
+    /// The bitrates are the desk camera's own, since a camera's picture needs others than a screen.
+    /// The phone can't make ProRes, so that gives its best H.264.
+    var deskCameraEncoding: DeskCameraEncoding {
+        switch (videoCodec, videoQuality) {
+        case (.h264, .low): DeskCameraEncoding(codec: .h264, bitRate: 3_000_000)
+        case (.h264, .medium): DeskCameraEncoding(codec: .h264, bitRate: 5_000_000)
+        case (.hevc, .low): DeskCameraEncoding(codec: .hevc, bitRate: 2_000_000)
+        case (.hevc, .medium): DeskCameraEncoding(codec: .hevc, bitRate: 4_000_000)
+        case (.hevc, .high): DeskCameraEncoding(codec: .hevc, bitRate: 8_000_000)
+        case (.h264, .high), (.proRes422, _), (.proRes4444, _):
+            DeskCameraEncoding(codec: .h264, bitRate: 16_000_000)
+        }
+    }
+
     /// Returns the full output URL for a new desk recording
     func generateDeskCameraOutputURL() -> URL {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd-HH.mm.ss"
         let prefix = deskCameraMode == .timelapse ? "BetterCapture_Desk_Timelapse" : "BetterCapture_Desk"
-        let filename = "\(prefix)_\(formatter.string(from: .now)).mov"
+        let filename = "\(prefix)_\(formatter.string(from: .now)).\(containerFormat.fileExtension)"
         return Self.availableURL(for: outputDirectory.appending(path: filename))
     }
 }

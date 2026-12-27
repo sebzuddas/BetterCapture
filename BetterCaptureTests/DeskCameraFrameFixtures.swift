@@ -9,19 +9,20 @@ import Synchronization
 import VideoToolbox
 @testable import BetterCapture
 
-/// Makes real H.264 frames like the phone's, without a phone
+/// Makes real H.264 or H.265 frames like the phone's, without a phone
 enum DeskCameraFrameFixtures {
 
     /// Encodes gray frames, with timestamps that start at an arbitrary time like the phone's clock
     static func frames(
         count: Int,
+        codec: CMVideoCodecType = kCMVideoCodecType_H264,
         keyFrameInterval: Int = 30,
         framesPerSecond: Int32 = 30,
         startTime: CMTime = CMTime(value: 5_000_000_000, timescale: 1_000_000)
     ) throws -> [DeskCameraFrame] {
         var session: VTCompressionSession?
         VTCompressionSessionCreate(
-            allocator: nil, width: 640, height: 360, codecType: kCMVideoCodecType_H264, encoderSpecification: nil,
+            allocator: nil, width: 640, height: 360, codecType: codec, encoderSpecification: nil,
             imageBufferAttributes: nil, compressedDataAllocator: nil, outputCallback: nil, refcon: nil,
             compressionSessionOut: &session
         )
