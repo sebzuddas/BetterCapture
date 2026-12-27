@@ -87,9 +87,20 @@ Screen recordings:
 - N5. Change the mouse pointer's size and design.
 - N4 and N5 affect only the recorded video. The pointer on the user's own screen stays as it is.
 
+The mat, from the discussion on 2026-12-27:
+- N6. (v2) A 9:16 frame that centres on the cutting mat, using its ArUco markers, and follows it when it moves. The buffer around the mat is a guide on screen.
+- N7. (v2) Photos of objects on the mat with outlines, names and real measurements, for CAD and as context for AI.
+- N8. (v2) Export those photos as a YOLO dataset.
+- N9. Stop motion: photos taken one by one become a video.
+- N10. Use the desk camera as a webcam. Making a camera of our own needs a paid Apple Developer account, so try sending the picture to OBS's virtual camera first. Not tested yet.
+- N11. Recognise objects live, with a model trained on the exported dataset.
+- N12. 3D: photos from several angles, for height and shape.
+
+v2 is `0005-desk-camera-v2.md`.
+
 ### Not planned yet
 
-ArUco markers, desk calibration, gesture control, automatic start and stop, editing or combining videos, cloud upload, wireless use, app store release. Don't build these or add placeholder code for them.
+Gesture control, automatic start and stop, editing or combining videos, cloud upload, wireless use, app store release. Don't build these or add placeholder code for them.
 
 ## 3. Architecture
 

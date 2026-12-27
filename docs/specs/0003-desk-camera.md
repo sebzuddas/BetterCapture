@@ -19,9 +19,9 @@ Before recording, the menu also shows whether the chosen microphone is picking a
 No Android app in v1. The scrcpy server already runs on this phone and can stream its cameras over USB. The Mac app talks to it directly and uses one stream for both the preview and the recording.
 
 ```
-Phone camera -> scrcpy server (H.264) -> USB / adb -> Mac app
+Phone camera -> scrcpy server (H.264 or H.265) -> USB / adb -> Mac app
                                                        |-> live view in the menu
-                                                       |-> .mov file in BetterCapture's output folder
+                                                       |-> .mov or .mp4 file in BetterCapture's output folder
 ```
 
 Accepted limits for v1:
@@ -63,13 +63,13 @@ Checked against the real phone in step 1.
 adb push "$(brew --prefix)/share/scrcpy/scrcpy-server" /data/local/tmp/bettercapture-scrcpy-server.jar
 adb forward tcp:27200 localabstract:scrcpy
 adb shell CLASSPATH=/data/local/tmp/bettercapture-scrcpy-server.jar \
-  app_process / com.genymobile.scrcpy.Server 5.2 \
+  exec -a s app_process / com.genymobile.scrcpy.Server 5.2 \
   tunnel_forward=true audio=0 control=0 \
   video_source=camera camera_id=0 camera_size=1920x1080 \
-  video_bit_rate=16000000 video_codec_options=i-frame-interval:float=.5
+  video_codec_options=i-frame-interval:float=.5,bitrate=5000000
 ```
 
-- **Keep the command short.** Samsung's encoder setup (`CCodec::customConfigVideoEncoder`) crashes when the server's command line, from `app_process` on, is too long: 253 characters works and 260 crashes. Options that match scrcpy's defaults are therefore left out: `video=true`, `video_codec=h264`, `send_dummy_byte=true`, `send_frame_meta=true`. So is `camera_fps=30`, which this phone delivers anyway.
+- **Keep the command short.** Samsung's encoder setup (`CCodec::customConfigVideoEncoder`) crashes when the server's command line, from the program's name on, is too long: 253 characters works and 255 crashes. `exec -a s` shortens that name, and the bitrate is shorter as a codec option than as `video_bit_rate`. Options that match scrcpy's defaults are therefore left out: `video=true`, `video_codec=h264`, `send_dummy_byte=true`, `send_frame_meta=true`. So is `camera_fps=30`, which this phone delivers anyway.
 - `send_device_meta=false` is left out for the same reason, so a 64-byte device name follows the dummy byte. So is `send_stream_meta=false`, which adds 16 more bytes: the codec's name and the picture's size. Skip all 80.
 - **An interval of `.5` gives a key frame every second.** scrcpy tells the encoder to expect 60 fps while the camera delivers 30, so an interval of 1 gives one every 2 seconds.
 - `scid` is left out too, so the socket is just called `scrcpy`. With it, the command is too long once zoom and light are both on.
@@ -81,7 +81,7 @@ adb shell CLASSPATH=/data/local/tmp/bettercapture-scrcpy-server.jar \
   - Bit 62 marks a config packet containing SPS and PPS.
   - Bit 61 marks a key frame.
   - The remaining bits are the timestamp in microseconds.
-- Payloads are H.264 in Annex B format. Convert to length-prefixed form for Apple's video APIs.
+- Payloads are H.264 or H.265 in Annex B format. H.265 needs `video_codec=h265`, and its config packets hold a VPS too. Convert to length-prefixed form for Apple's video APIs.
 - Key frames 1 second apart matter: a recording can only start on a key frame, and scrcpy's default gap is much longer.
 - Only one program can use the camera, so other scrcpy windows must be closed.
 
@@ -98,9 +98,19 @@ adb shell CLASSPATH=/data/local/tmp/bettercapture-scrcpy-server.jar \
 - R8. The Desk Camera section must work without screen recording permission.
 
 ### Recording
-- R9. Write the incoming H.264 straight to a `.mov` file without re-encoding, using the phone's timestamps. Start at a key frame, with the first frame at time zero.
+- R9. Write the incoming video straight to a file without re-encoding, using the phone's timestamps. Start at a key frame, with the first frame at time zero.
 - R10. Save to BetterCapture's existing output folder (`SettingsStore.outputDirectory`), including a custom folder if one is set. Use its existing date format and duplicate-name handling, with `Desk` added so desk clips are easy to tell from screen recordings: `BetterCapture_Desk_yyyy-MM-dd-HH.mm.ss.mov`.
 - R11. Write in fragments, so a crash or unplugged cable leaves a playable file. On disconnect, or if the app is quit while recording, finish the file and keep it.
+
+- R42. Use the codec, container and quality chosen for screen recordings, by having the phone encode that way. It can't make ProRes, so that gives H.264 at the high bitrate. Always film at 30 fps: the phone can't do 60, and `camera_fps=24` makes the command too long. Changes made while recording apply to the next one.
+
+| Quality | H.264 | H.265 |
+|---|---|---|
+| Low | 3 Mbps | 2 Mbps |
+| Medium | 5 Mbps | 4 Mbps |
+| High | 16 Mbps | 8 Mbps |
+
+  The phone's encoder doesn't go much below 3 to 4 Mbps, whatever it is asked for.
 
 ### Microphone
 The user has two microphones connected to the Mac. One needs an amp switched on, and the meter is how they check it. The phone's microphone is not used.
@@ -189,4 +199,4 @@ Not part of v1. Rough order:
 2. Zoom, torch and resolution controls
 3. Custom phone app: focus and exposure control, and recording that survives an unplugged cable
 4. Hand detection on the phone
-5. Desk markers and scanner
+5. Desk markers and scanner. Now planned as v2, in `0005-desk-camera-v2.md`
