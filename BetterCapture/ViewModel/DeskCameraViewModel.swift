@@ -284,6 +284,10 @@ final class DeskCameraViewModel {
 
     // MARK: - Photos
 
+    var dataset: DeskCameraDataset {
+        DeskCameraDataset(folder: settings.outputDirectory.appending(path: "BetterCapture_Dataset"))
+    }
+
     /// Saves the frame around the mat, once nothing moves in it
     func takePhoto() async {
         guard canTakePhoto, let photographer, let mat else { return }
@@ -300,7 +304,7 @@ final class DeskCameraViewModel {
                 still, frame: frame, quarterTurns: settings.deskCameraQuarterTurns,
                 layout: settings.deskCameraMatLayout)
             settings.deskCameraMatLayout = photo.layout
-            let dataset = DeskCameraDataset(folder: settings.outputDirectory.appending(path: "BetterCapture_Dataset"))
+            let dataset = dataset
             let record = try await dataset.save(photo)
             photoStatus = .saved(dataset.photoURL(id: record.id), measuredWith: record.measuredWith)
             logger.info("Desk photo saved: \(record.id), measured with \(record.measuredWith.rawValue)")

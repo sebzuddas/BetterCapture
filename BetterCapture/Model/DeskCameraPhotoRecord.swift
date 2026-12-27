@@ -3,7 +3,9 @@
 //  BetterCapture
 //
 
+import CoreGraphics
 import Foundation
+import simd
 
 /// Everything known about a photo of the mat. Saved as JSON, and meant to be understood without this app.
 nonisolated struct DeskCameraPhotoRecord: Codable, Equatable, Sendable {
@@ -23,13 +25,17 @@ nonisolated struct DeskCameraPhotoRecord: Codable, Equatable, Sendable {
 
     let id: String
     let takenAt: Date
-    var about = """
+    static let explanation = """
         A photo of objects on a cutting mat, seen from above. All lengths are in millimetres. Mat positions \
         count from the corner of the mat's printed grid, x to the right and y down. For a photo pixel (x, y), \
         multiply photoToMat by (x, y, 1) and divide by the third number to get its mat position. In the flat \
         picture, the mat position is flatOrigin + pixel / flatPixelsPerMillimetre. Both are true at the mat's \
-        surface only: the higher something is, the larger it looks.
+        surface only: the higher something is, the larger it looks. Each object's outline is where it appears at \
+        the mat's surface, and photoOutline is the same in photo pixels. Its length and width are its real size \
+        if isCorrectedForHeight is true, and otherwise slightly too large.
         """
+
+    var about = explanation
     let lens: String
     let photo: Picture
     let flat: Picture
@@ -42,4 +48,41 @@ nonisolated struct DeskCameraPhotoRecord: Codable, Equatable, Sendable {
     let averageError: Double
     /// Each visible marker's corners in photo pixels, by its number. May be outside the photo
     let markers: [String: [[Double]]]
+    /// The largest first. `nil` until someone looked for them, and empty for a photo of the bare mat
+    var objects: [DeskCameraObject]?
+
+    /// From photo pixels to millimetres on the mat
+    var transform: DeskCameraTransform {
+        DeskCameraTransform(matrix: simd_double3x3(rows: photoToMat.map { SIMD3($0[0], $0[1], $0[2]) }))
+    }
+
+    /// How far the camera was above the mat, in millimetres. The further away, the fewer pixels per millimetre:
+    /// 4.5 from 650 mm with the phone's main camera.
+    var cameraHeight: Double {
+        let toPhoto = transform.inverse
+        let grid = DeskCameraMatLayout.grid
+        let (a, b) = (toPhoto.point(at: CGPoint(x: grid.midX - 50, y: grid.midY)),
+                      toPhoto.point(at: CGPoint(x: grid.midX + 50, y: grid.midY)))
+        return 650 * 4.5 / (hypot(b.x - a.x, b.y - a.y) / 100)
+    }
+
+    /// Works out an object's size and its place in the photo
+    func measured(_ object: DeskCameraObject) -> DeskCameraObject {
+        var object = object
+        let box = object.corrected(cameraHeight: cameraHeight).box
+        let toPhoto = transform.inverse
+        func rounded(_ point: CGPoint) -> CGPoint {
+            CGPoint(x: (point.x * 100).rounded() / 100, y: (point.y * 100).rounded() / 100)
+        }
+        object.outline = object.outline.map(rounded)
+        object.length = box.map { ($0.length * 10).rounded() / 10 }
+        object.width = box.map { ($0.width * 10).rounded() / 10 }
+        object.isCorrectedForHeight = object.height != nil
+        object.photoOutline = object.outline.map { rounded(toPhoto.point(at: $0)) }
+        return object
+    }
+
+    var markerCornersOnMat: [[CGPoint]] {
+        markers.values.map { $0.map { transform.point(at: CGPoint(x: $0[0], y: $0[1])) } }
+    }
 }

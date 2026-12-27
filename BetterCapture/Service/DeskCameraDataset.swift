@@ -76,11 +76,92 @@ nonisolated struct DeskCameraDataset: Sendable {
                 (String(id), corners.map(toPhoto.point).map { [$0.x, $0.y] })
             })
         )
+        try write(record)
+        return record
+    }
+
+    /// Every photo's id, oldest first
+    func ids() -> [String] {
+        let files = try? FileManager.default.contentsOfDirectory(
+            at: folder.appending(path: "records"), includingPropertiesForKeys: nil)
+        return (files ?? []).filter { $0.pathExtension == "json" }
+            .map { $0.deletingPathExtension().lastPathComponent }
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
+    func record(id: String) throws -> DeskCameraPhotoRecord {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try decoder.decode(DeskCameraPhotoRecord.self, from: Data(contentsOf: recordURL(id: id)))
+    }
+
+    /// Saves a photo's objects, and their outlines for CAD
+    @concurrent
+    func update(_ record: DeskCameraPhotoRecord) async throws {
+        var record = record
+        record.about = DeskCameraPhotoRecord.explanation
+        try write(record)
+
+        let outlines = folder.appending(path: "outlines")
+        try FileManager.default.createDirectory(at: outlines, withIntermediateDirectories: true)
+        for url in try outlineURLs(id: record.id) {
+            try FileManager.default.removeItem(at: url)
+        }
+        for (index, object) in (record.objects ?? []).enumerated() {
+            let name = object.name ?? "unnamed"
+            let shape = object.corrected(cameraHeight: record.cameraHeight).straightened
+            let fileName = "\(record.id) \(index + 1) \(name.replacing(/[\/:]/, with: "-"))"
+            try Data(DeskCameraCADFile.dxf(shape).utf8)
+                .write(to: outlines.appending(path: fileName + ".dxf"), options: .atomic)
+            try Data(DeskCameraCADFile.scad(shape, name: name, height: object.height).utf8)
+                .write(to: outlines.appending(path: fileName + ".scad"), options: .atomic)
+        }
+    }
+
+    /// A photo's outline files. Ids have no spaces, so a space ends them
+    func outlineURLs(id: String) throws -> [URL] {
+        let outlines = folder.appending(path: "outlines")
+        guard FileManager.default.fileExists(atPath: outlines.path(percentEncoded: false)) else { return [] }
+        return try FileManager.default.contentsOfDirectory(at: outlines, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix(id + " ") }
+    }
+
+    /// Moves everything about a photo to the Trash
+    func trash(id: String) throws {
+        // The record goes first, since a record's pictures always exist
+        for url in [recordURL(id: id), photoURL(id: id), flatURL(id: id)] + (try outlineURLs(id: id))
+        where FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) {
+            try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+        }
+    }
+
+    // MARK: - Names
+
+    private var namesURL: URL { folder.appending(path: "names.txt") }
+
+    /// All names in use. A name's place never changes, since YOLO labels refer to it by number
+    func names() -> [String] {
+        let text = (try? String(contentsOf: namesURL, encoding: .utf8)) ?? ""
+        return text.split(separator: "\n").map(String.init)
+    }
+
+    /// Adds a name to the end of the list, unless it is there already
+    /// - Returns: The name as it is in the list
+    func add(name: String) throws -> String {
+        let names = names()
+        if let known = names.first(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) { return known }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data(((names + [name]).joined(separator: "\n") + "\n").utf8).write(to: namesURL, options: .atomic)
+        return name
+    }
+
+    // MARK: - Private
+
+    private func write(_ record: DeskCameraPhotoRecord) throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         encoder.dateEncodingStrategy = .iso8601
-        try encoder.encode(record).write(to: recordURL(id: id), options: .atomic)
-        return record
+        try encoder.encode(record).write(to: recordURL(id: record.id), options: .atomic)
     }
 
     private func url(_ kind: String, _ file: String) -> URL {

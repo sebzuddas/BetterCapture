@@ -13,6 +13,9 @@ nonisolated struct DeskCameraMatLayout: Codable, Equatable, Sendable {
     /// The whole mat
     let outline: CGRect
 
+    /// The printed grid, which is where objects belong
+    static let grid = CGRect(x: 0, y: 0, width: 280, height: 190)
+
     /// The user's own mat, whose markers were cut out and stuck on by hand.
     /// Measured against its printed grid on 2026-12-27. Photos keep it up to date.
     static let standard = Self(

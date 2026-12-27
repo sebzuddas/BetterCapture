@@ -56,7 +56,7 @@ Phone, 4K -> Mac -> find markers -> 9:16 frame -> live view
 - D10. Photos can't be taken while a desk video is recording.
 
 ### Outlines and names
-- D11. Suggest outlines with Vision's foreground mask. If an object is missed or only partly found, dragging a box around it runs Vision again on just that part. Dragging its points corrects it, and it can be drawn from scratch.
+- D11. Suggest outlines with Vision's foreground mask. If an object is missed or only partly found, dragging a box around it runs Vision again on just that part. Dragging its points corrects it, and it can be drawn from scratch. This happens on the flattened picture, in a **Mat Photos** window that can also take photos. A photo with a single object starts with the last name and height.
 - D12. Several objects per photo are allowed, inside the mat and not touching each other or a marker. Each has its own outline, name and height.
 - D12a. Outlines include holes, such as the finger holes in scissors. DXF and `.scad` keep them. YOLO labels can't describe holes, so export only the outer edge and say so in the export.
 - D13. Names come from a list that can be added to. A name keeps its number for good, because YOLO labels refer to it.
@@ -70,8 +70,8 @@ Phone, 4K -> Mac -> find markers -> 9:16 frame -> live view
 photos/<id>.jpg      the 9:16 photo
 flat/<id>.png        flattened, 5 pixels per mm
 records/<id>.json    outline, name, measurements, camera
-outlines/<id>.dxf    outline in mm, for Onshape and others
-outlines/<id>.scad   the same outline as an OpenSCAD polygon
+outlines/<id> <number> <name>.dxf    one object's outline in mm, for Onshape and others
+outlines/<id> <number> <name>.scad   the same as an OpenSCAD polygon, as thick as the object's height
 names.txt            one name per line. The line's position is its number
 exports/             YOLO exports
 ```
@@ -121,7 +121,7 @@ Make each step work on the real phone before starting the next. Commit after eac
 1. **(Done) Trial, outside the app.** About 10 photos: the empty mat, the calipers set to 50.00 mm in the middle and near two corners, then scissors, pens and wire cutters. Report the measuring error, whether the lens needs correcting, and how many outlines needed fixing with each method. **Stop here and decide whether to go on.**
 2. **(Done) Mat frame.** The 9:16 frame in the live view, following the mat. Desk recording is off in Mat mode until step 6.
 3. **(Done) Photo.** Photo, flattened copy and record.
-4. **Outline and name.** Suggest, correct, name, and save the DXF and `.scad`. **Usable for CAD from here.**
+4. **(Done) Outline and name.** Suggest, correct, name, and save the DXF and `.scad`. **Usable for CAD from here.**
 5. **YOLO export.**
 6. **Video that follows the mat.** It needs only step 2, so it can be moved earlier. **This completes v2.**
 

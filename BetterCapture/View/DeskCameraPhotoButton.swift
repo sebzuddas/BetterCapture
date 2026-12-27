@@ -8,6 +8,7 @@ import SwiftUI
 /// Takes a measured photo of the mat, and says what became of it
 struct DeskCameraPhotoButton: View {
     let viewModel: DeskCameraViewModel
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         MenuBarActionButton(
@@ -17,6 +18,11 @@ struct DeskCameraPhotoButton: View {
             isDisabled: !viewModel.canTakePhoto
         ) {
             Task { await viewModel.takePhoto() }
+        }
+
+        MenuBarActionButton(title: "Outline and Name Photos...", systemImage: "scribble.variable") {
+            NSApplication.shared.activate(ignoringOtherApps: true)
+            openWindow(id: DeskCameraReviewView.windowID)
         }
 
         Group {

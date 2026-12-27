@@ -53,6 +53,12 @@ struct BetterCaptureApp: App {
         }
         .windowResizability(.contentSize)
         .defaultLaunchBehavior(.suppressed)
+
+        Window("Mat Photos", id: DeskCameraReviewView.windowID) {
+            DeskCameraReviewView(viewModel: appDelegate.deskCameraReview)
+        }
+        .defaultSize(width: 1240, height: 760)
+        .defaultLaunchBehavior(.suppressed)
     }
 }
 
