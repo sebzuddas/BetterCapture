@@ -6,15 +6,15 @@
 import CoreGraphics
 
 /// Where things are on the cutting mat, in millimetres from the corner of its printed grid
-nonisolated struct DeskCameraMatLayout: Sendable {
+nonisolated struct DeskCameraMatLayout: Codable, Equatable, Sendable {
 
     /// Each marker's four corners, by its number, in the order in which AprilTag reports them
-    let corners: [Int: [CGPoint]]
+    var corners: [Int: [CGPoint]]
     /// The whole mat
     let outline: CGRect
 
     /// The user's own mat, whose markers were cut out and stuck on by hand.
-    /// Measured against its printed grid on 2026-12-27.
+    /// Measured against its printed grid on 2026-12-27. Photos keep it up to date.
     static let standard = Self(
         corners: [
             0: [CGPoint(x: 245.8, y: 5.2), CGPoint(x: 245.5, y: 35.2), CGPoint(x: 275.6, y: 35), CGPoint(x: 275.9, y: 5.1)],

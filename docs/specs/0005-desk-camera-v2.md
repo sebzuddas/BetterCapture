@@ -48,10 +48,10 @@ Phone, 4K -> Mac -> find markers -> 9:16 frame -> live view
 - D4. The frame follows the mat. Ignore movements under 5 mm, so it doesn't jitter, and glide to the new place in about half a second.
 - D5. Two visible markers are enough to follow. With fewer, such as when a hand covers them, hold the last position and say so.
 - D6. If the frame would leave the camera's picture, stop at the edge and say which way to move the mat.
-- D7. (Moved to step 3, which needs it for measuring. Until then the app uses the positions measured in the trial.) Learn the markers' positions once, by lining them up with the mat's printed grid, and save them. Offer this again if they stop agreeing with each other.
+- D7. Measure every photo against the mat's printed grid, which works with objects on it. Fall back on the markers if too much of the grid is covered. Save where the markers turned out to be each time, so one that shifts is picked up by the next photo. There is no separate step for learning their positions: comparing the markers with each other barely shows a 2 mm shift (0.4 mm of error), so the app couldn't tell when to ask.
 
 ### Photos
-- D8. **Photo** saves the 9:16 frame from the full 4K picture. It needs at least three visible markers, and a still picture.
+- D8. **Photo** saves the 9:16 frame from the full 4K picture. It needs at least three visible markers, and waits up to 5 seconds until the mat looks the same in two pictures a second apart. Movement beside the mat doesn't matter.
 - D9. Also save a flattened copy, as if seen from straight above, at a fixed scale of 5 pixels per mm.
 - D10. Photos can't be taken while a desk video is recording.
 
@@ -76,7 +76,7 @@ names.txt            one name per line. The line's position is its number
 exports/             YOLO exports
 ```
 
-- D17. Each record holds: name, tags, notes, outline in photo pixels and in mm, length and width in mm, height if given, marker corners, the photo-to-mat transform, how far the markers were off in mm, lens, and time.
+- D17. Each record holds: marker corners, the photo-to-mat transform, whether the grid or the markers were used and how far they were off in mm, lens, and time (step 3). Then for each object: name, tags, notes, outline in photo pixels and in mm, length and width in mm, and height if given (step 4).
 - D18. The flattened photo and its record must be enough to give an AI the object's real size with no other explanation. State the units and scale in the record.
 
 ### YOLO export
@@ -119,8 +119,8 @@ Seven 4K photos, flattened with marker positions learned from the first one.
 Make each step work on the real phone before starting the next. Commit after each.
 
 1. **(Done) Trial, outside the app.** About 10 photos: the empty mat, the calipers set to 50.00 mm in the middle and near two corners, then scissors, pens and wire cutters. Report the measuring error, whether the lens needs correcting, and how many outlines needed fixing with each method. **Stop here and decide whether to go on.**
-2. **Mat frame.** The 9:16 frame in the live view, following the mat. Desk recording is off in Mat mode until step 6.
-3. **Photo.** Photo, flattened copy and record.
+2. **(Done) Mat frame.** The 9:16 frame in the live view, following the mat. Desk recording is off in Mat mode until step 6.
+3. **(Done) Photo.** Photo, flattened copy and record.
 4. **Outline and name.** Suggest, correct, name, and save the DXF and `.scad`. **Usable for CAD from here.**
 5. **YOLO export.**
 6. **Video that follows the mat.** It needs only step 2, so it can be moved earlier. **This completes v2.**

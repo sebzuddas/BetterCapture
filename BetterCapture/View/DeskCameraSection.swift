@@ -59,6 +59,7 @@ struct DeskCameraSection: View {
 
             if settings.isDeskCameraMatOn {
                 DeskCameraMatBufferStepper(settings: settings)
+                DeskCameraPhotoButton(viewModel: viewModel)
             }
 
             DeskCameraModePicker(settings: settings)

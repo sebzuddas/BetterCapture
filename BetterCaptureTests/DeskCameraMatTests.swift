@@ -165,7 +165,7 @@ struct DeskCameraMatTests {
             tracker.update(with: markers(x: 1525), buffer: 15, at: Double(step) / 15)
         }
         #expect(abs(tracker.view.frame.rect.minX - start.minX - 225) < 5)
-        #expect(tracker.view.frame.rect.width == start.width)
+        #expect(abs(tracker.view.frame.rect.width - start.width) < 0.001)
         #expect(abs(try #require(tracker.view.buffer) - 15) < 1)
     }
 

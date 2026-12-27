@@ -59,6 +59,20 @@ extension SettingsStore {
         }
     }
 
+    /// Where the markers are on the cutting mat, as last measured by a photo
+    var deskCameraMatLayout: DeskCameraMatLayout {
+        get {
+            access(keyPath: \.deskCameraMatLayout)
+            return defaults.data(forKey: "deskCameraMatLayout")
+                .flatMap { try? JSONDecoder().decode(DeskCameraMatLayout.self, from: $0) } ?? .standard
+        }
+        set {
+            withMutation(keyPath: \.deskCameraMatLayout) {
+                defaults.set(try? JSONEncoder().encode(newValue), forKey: "deskCameraMatLayout")
+            }
+        }
+    }
+
     /// The part of the picture that the desk camera's 2x zoom shows
     var deskCameraZoomArea: DeskCameraZoomArea {
         get {

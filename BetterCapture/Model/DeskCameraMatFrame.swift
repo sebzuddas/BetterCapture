@@ -79,6 +79,9 @@ private nonisolated extension CGRect {
     init(centre: CGPoint, width: Double, height: Double) {
         self.init(x: centre.x - width / 2, y: centre.y - height / 2, width: width, height: height)
     }
+}
+
+nonisolated extension CGRect {
 
     /// The smallest rectangle that holds all points
     init(around points: [CGPoint]) {

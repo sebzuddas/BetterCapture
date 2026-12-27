@@ -34,6 +34,7 @@ final class DeskCameraViewModel {
     private(set) var timelapseDuration = Duration.zero
     /// The frame around the mat, while Mat mode is on
     private(set) var mat: DeskCameraMatView?
+    private(set) var photoStatus = DeskCameraPhotoStatus.none
 
     /// Whether the chosen kind of recording has sound
     var recordsSound: Bool {
@@ -54,6 +55,10 @@ final class DeskCameraViewModel {
 
     var canStartRecording: Bool {
         status == .live && !isRecording && !settings.isDeskCameraMatOn
+    }
+
+    var canTakePhoto: Bool {
+        status == .live && mat != nil && photoStatus != .taking
     }
 
     /// Whether a phone seems to be there, even if its camera can't be used right now
@@ -108,6 +113,8 @@ final class DeskCameraViewModel {
     @ObservationIgnored private var streamTask: Task<Void, Never>?
     @ObservationIgnored private var streamingOptions: DeskCameraOptions?
     @ObservationIgnored private var matTracker: DeskCameraMatTracker?
+    /// Takes photos while Mat mode is streaming
+    @ObservationIgnored private var photographer: DeskCameraPhotographer?
 
     /// How long to wait before looking for the phone again after a failure
     private static let retryInterval = Duration.seconds(2)
@@ -275,6 +282,34 @@ final class DeskCameraViewModel {
         updateStream()
     }
 
+    // MARK: - Photos
+
+    /// Saves the frame around the mat, once nothing moves in it
+    func takePhoto() async {
+        guard canTakePhoto, let photographer, let mat else { return }
+        photoStatus = .taking
+        _ = settings.startAccessingOutputDirectory()
+        defer { settings.stopAccessingOutputDirectory() }
+
+        do {
+            // People may well be working beside the mat
+            let area = mat.outline.map(CGRect.init(around:)) ?? mat.frame.rect
+            let still = try await photographer.takeStill(watching: area)
+            guard let frame = self.mat?.frame.rect else { throw DeskCameraPhotoError.streamEnded }
+            let photo = try await DeskCameraPhoto.measured(
+                still, frame: frame, quarterTurns: settings.deskCameraQuarterTurns,
+                layout: settings.deskCameraMatLayout)
+            settings.deskCameraMatLayout = photo.layout
+            let dataset = DeskCameraDataset(folder: settings.outputDirectory.appending(path: "BetterCapture_Dataset"))
+            let record = try await dataset.save(photo)
+            photoStatus = .saved(dataset.photoURL(id: record.id), measuredWith: record.measuredWith)
+            logger.info("Desk photo saved: \(record.id), measured with \(record.measuredWith.rawValue)")
+        } catch {
+            logger.error("Desk photo failed: \(error.localizedDescription)")
+            photoStatus = .failed(error as? DeskCameraPhotoError ?? .writingFailed)
+        }
+    }
+
     // MARK: - Microphone
 
     private func startMicrophone(for recorder: DeskCameraRecorder) async {
@@ -348,7 +383,8 @@ final class DeskCameraViewModel {
     }
 
     private func startTrackingMat() {
-        let tracker = DeskCameraMatTracker(quarterTurns: settings.deskCameraQuarterTurns)
+        let tracker = DeskCameraMatTracker(
+            quarterTurns: settings.deskCameraQuarterTurns, layout: settings.deskCameraMatLayout)
         matTracker = tracker
         mat = tracker.view
     }
@@ -402,6 +438,8 @@ final class DeskCameraViewModel {
         defer { liveTask.cancel() }
 
         let markerFinder = options.isWholePicture ? DeskCameraMarkerFinder() : nil
+        let photographer = options.isWholePicture ? DeskCameraPhotographer() : nil
+        self.photographer = photographer
         if let markerFinder {
             startTrackingMat()
             Task { [weak self] in
@@ -412,6 +450,8 @@ final class DeskCameraViewModel {
         }
         defer {
             markerFinder?.finish()
+            photographer?.finish()
+            self.photographer = nil
             matTracker = nil
             mat = nil
         }
@@ -420,6 +460,7 @@ final class DeskCameraViewModel {
             try await link.stream(options) { [preview, weak self] frame in
                 preview.show(frame)
                 markerFinder?.add(frame)
+                photographer?.add(frame)
                 signal.yield()
                 guard let self else { return }
                 let clockOffset = self.clock.withLock { clock in

@@ -136,6 +136,13 @@ nonisolated final class DeskCameraMarkerFinder: Sendable {
         decoder = Decoder()
     }
 
+    /// Finds the markers in a single picture
+    static func markers(in pixels: CVPixelBuffer) -> DeskCameraMarkers {
+        guard let finder = CAprilTagFinderCreate() else { return DeskCameraMarkers() }
+        defer { CAprilTagFinderDestroy(finder) }
+        return markers(in: pixels, with: finder)
+    }
+
     /// - Parameter pixels: A picture whose first plane is its brightness
     static func markers(in pixels: CVPixelBuffer, with finder: OpaquePointer) -> DeskCameraMarkers {
         CVPixelBufferLockBaseAddress(pixels, .readOnly)
