@@ -32,6 +32,8 @@ final class DeskCameraViewModel {
     private(set) var recordingDuration = Duration.zero
     /// The length of the finished timelapse so far
     private(set) var timelapseDuration = Duration.zero
+    /// The frame around the mat, while Mat mode is on
+    private(set) var mat: DeskCameraMatView?
 
     /// Whether the chosen kind of recording has sound
     var recordsSound: Bool {
@@ -51,7 +53,7 @@ final class DeskCameraViewModel {
     }
 
     var canStartRecording: Bool {
-        status == .live && !isRecording
+        status == .live && !isRecording && !settings.isDeskCameraMatOn
     }
 
     /// Whether a phone seems to be there, even if its camera can't be used right now
@@ -105,9 +107,12 @@ final class DeskCameraViewModel {
     @ObservationIgnored private var viewerCount = 0
     @ObservationIgnored private var streamTask: Task<Void, Never>?
     @ObservationIgnored private var streamingOptions: DeskCameraOptions?
+    @ObservationIgnored private var matTracker: DeskCameraMatTracker?
 
     /// How long to wait before looking for the phone again after a failure
     private static let retryInterval = Duration.seconds(2)
+    /// For the whole 4K picture, which is only looked at and cut on the Mac
+    private static let wholePictureEncoding = DeskCameraEncoding(codec: .hevc, bitRate: 20_000_000)
 
     private let logger = Logger(
         subsystem: Bundle.main.bundleIdentifier ?? "BetterCapture",
@@ -136,12 +141,26 @@ final class DeskCameraViewModel {
     func select(_ lens: DeskCameraLens) {
         guard !isRecording else { return }
         settings.deskCameraLens = lens
+        if lens != .main { settings.isDeskCameraMatOn = false }
         updateStream()
     }
 
     func setZoomed(_ isZoomed: Bool) {
         guard !isRecording else { return }
         settings.isDeskCameraZoomed = isZoomed
+        if isZoomed { settings.isDeskCameraMatOn = false }
+        updateStream()
+    }
+
+    /// Only the main camera can film in 4K, which leaves enough detail for cutting out the mat
+    var canUseMat: Bool {
+        settings.deskCameraLens == .main && !isRecording
+    }
+
+    func setMatOn(_ isOn: Bool) {
+        guard canUseMat else { return }
+        settings.isDeskCameraMatOn = isOn
+        if isOn { settings.isDeskCameraZoomed = false }
         updateStream()
     }
 
@@ -165,6 +184,7 @@ final class DeskCameraViewModel {
     func rotate() {
         guard !isRecording else { return }
         settings.deskCameraQuarterTurns += 1
+        if matTracker != nil { startTrackingMat() }
     }
 
     // MARK: - Visibility
@@ -327,6 +347,18 @@ final class DeskCameraViewModel {
         }
     }
 
+    private func startTrackingMat() {
+        let tracker = DeskCameraMatTracker(quarterTurns: settings.deskCameraQuarterTurns)
+        matTracker = tracker
+        mat = tracker.view
+    }
+
+    private func followMat(_ result: DeskCameraMarkerFinder.Result) {
+        matTracker?.update(with: result.markers, buffer: settings.deskCameraMatBuffer, at: result.time)
+        // Leaves the views alone while nothing moves
+        if mat != matTracker?.view { mat = matTracker?.view }
+    }
+
     /// Starts, stops or switches the stream to match what is needed now
     private func updateStream() {
         // Restarting the camera would end the recording. This runs again once it has stopped
@@ -335,8 +367,9 @@ final class DeskCameraViewModel {
         let options = viewerCount > 0 ? DeskCameraOptions(
             lens: settings.deskCameraLens,
             zoomArea: settings.isDeskCameraZoomed ? settings.deskCameraZoomArea : nil,
+            isWholePicture: settings.isDeskCameraMatOn,
             isTorchOn: isTorchOn,
-            encoding: settings.deskCameraEncoding
+            encoding: settings.isDeskCameraMatOn ? Self.wholePictureEncoding : settings.deskCameraEncoding
         ) : nil
         guard options != streamingOptions else { return }
         streamingOptions = options
@@ -368,9 +401,25 @@ final class DeskCameraViewModel {
         }
         defer { liveTask.cancel() }
 
+        let markerFinder = options.isWholePicture ? DeskCameraMarkerFinder() : nil
+        if let markerFinder {
+            startTrackingMat()
+            Task { [weak self] in
+                for await result in markerFinder.results {
+                    self?.followMat(result)
+                }
+            }
+        }
+        defer {
+            markerFinder?.finish()
+            matTracker = nil
+            mat = nil
+        }
+
         do {
             try await link.stream(options) { [preview, weak self] frame in
                 preview.show(frame)
+                markerFinder?.add(frame)
                 signal.yield()
                 guard let self else { return }
                 let clockOffset = self.clock.withLock { clock in

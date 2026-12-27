@@ -49,7 +49,7 @@ nonisolated struct DeskCameraScrcpyCommand {
     }
 
     private var cameraSize: String {
-        guard options.zoomArea != nil else { return "1920x1080" }
+        guard options.zoomArea != nil || options.isWholePicture else { return "1920x1080" }
         let size = options.lens.zoomSourceSize
         return "\(size.width)x\(size.height)"
     }

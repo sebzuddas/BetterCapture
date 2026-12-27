@@ -96,6 +96,7 @@ Special thanks to these projects for their excellent work and inspiration:
 - [**QuickRecorder**](https://github.com/lihaoyun6/QuickRecorder)
 - [**Azayaka**](https://github.com/Mnpn/Azayaka)
 - [**Ghostty**](https://github.com/ghostty-org/ghostty)
+- [**AprilTag**](https://github.com/AprilRobotics/apriltag), which finds the desk camera's markers ([BSD 2-clause](Packages/CAprilTag/LICENSE.md))
 
 ## License
 

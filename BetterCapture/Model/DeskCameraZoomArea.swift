@@ -32,7 +32,7 @@ nonisolated struct DeskCameraZoomArea: Equatable, Sendable {
     }
 }
 
-private nonisolated extension CGSize {
+nonisolated extension CGSize {
 
     /// Turned in 90-degree steps, with the y-axis pointing down
     func turnedClockwise(quarterTurns: Int) -> CGSize {

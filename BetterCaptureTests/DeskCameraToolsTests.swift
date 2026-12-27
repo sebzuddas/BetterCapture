@@ -57,6 +57,12 @@ struct DeskCameraToolsTests {
         #expect(command.serverCommand.contains(crop))
     }
 
+    @Test func sendsTheWholePictureForTheMat() {
+        let command = DeskCameraScrcpyCommand(version: "5.2", options: DeskCameraOptions(lens: .main, isWholePicture: true))
+        #expect(command.serverCommand.contains("camera_size=3840x2160"))
+        #expect(!command.serverCommand.contains { $0.hasPrefix("crop=") })
+    }
+
     @Test func recognisesBusyCamera() {
         #expect(DeskCameraServerProcess.reportsCameraInUse("CameraAccessException: CAMERA_IN_USE (4)"))
         #expect(!DeskCameraServerProcess.reportsCameraInUse("[server] INFO: Using camera '0'"))

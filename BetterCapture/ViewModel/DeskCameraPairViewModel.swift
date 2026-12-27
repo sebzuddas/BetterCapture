@@ -37,6 +37,8 @@ final class DeskCameraPairViewModel {
     var unavailableReason: String? {
         if !screen.hasContentSelected {
             "Pick what to record on the screen first"
+        } else if desk.settings.isDeskCameraMatOn {
+            "Turn off Mat to record the desk"
         } else if !desk.canStartRecording {
             "The desk camera isn't ready"
         } else {

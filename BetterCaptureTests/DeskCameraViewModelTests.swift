@@ -24,7 +24,7 @@ struct DeskCameraViewModelTests {
             _ options: DeskCameraOptions,
             onFrame: @escaping @Sendable (DeskCameraFrame) -> Void
         ) async throws {
-            let name = options.lens.rawValue + (options.zoomArea.map { $0 == .init() ? " 2x" : " 2x moved" } ?? "") + (options.isTorchOn ? " light" : "")
+            let name = options.lens.rawValue + (options.zoomArea.map { $0 == .init() ? " 2x" : " 2x moved" } ?? "") + (options.isWholePicture ? " mat" : "") + (options.isTorchOn ? " light" : "")
                 + (options.encoding.codec == .h264 ? " H.264" : "")
             events.withLock { $0.append("open \(name)") }
             defer { events.withLock { $0.append("close \(name)") } }
@@ -104,6 +104,27 @@ struct DeskCameraViewModelTests {
         _ = try await link.waitForEvents(count: 1)
         settings.videoCodec = .h264
         #expect(try await link.waitForEvents(count: 3) == ["open main", "close main", "open main H.264"])
+        viewModel.endViewing()
+    }
+
+    @Test func matReplacesZoomAndNeedsTheMainCamera() async throws {
+        let settings = try makeSettings()
+        let link = FakeLink()
+        let viewModel = makeViewModel(settings: settings, link: link)
+        settings.isDeskCameraZoomed = true
+
+        viewModel.beginViewing()
+        _ = try await link.waitForEvents(count: 1)
+        viewModel.setMatOn(true)
+        #expect(!settings.isDeskCameraZoomed)
+        #expect(try await link.waitForEvents(count: 3).last == "open main mat")
+        #expect(viewModel.mat?.message == .searching)
+
+        viewModel.select(.ultrawide)
+        #expect(!settings.isDeskCameraMatOn)
+        #expect(!viewModel.canUseMat)
+        #expect(try await link.waitForEvents(count: 5).last == "open ultrawide")
+        #expect(viewModel.mat == nil)
         viewModel.endViewing()
     }
 

@@ -26,6 +26,9 @@ struct DeskCameraSection: View {
                         .help("Turn on the phone's light")
                     Toggle("2x", isOn: zoom)
                         .help("Zoom in to 2x. Drag the picture to move the zoom")
+                    Toggle("Mat", isOn: mat)
+                        .help("Follow the cutting mat with a 9:16 frame. Main camera only")
+                        .disabled(!viewModel.canUseMat)
                 }
                 .toggleStyle(.button)
                 .controlSize(.small)
@@ -54,10 +57,22 @@ struct DeskCameraSection: View {
 
             DeskCameraPicture(viewModel: viewModel, isZoomMovable: true)
 
+            if settings.isDeskCameraMatOn {
+                DeskCameraMatBufferStepper(settings: settings)
+            }
+
             DeskCameraModePicker(settings: settings)
                 .disabled(viewModel.isRecording)
 
             DeskCameraRecordButton(viewModel: viewModel)
+
+            if settings.isDeskCameraMatOn {
+                Text("Turn off Mat to record. Recording with it comes later.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 12)
+            }
 
             if viewModel.isRecording, settings.deskCameraMode == .timelapse {
                 Text("Timelapse so far: \(viewModel.formattedTimelapseDuration)")
@@ -85,6 +100,10 @@ struct DeskCameraSection: View {
 
     private var torch: Binding<Bool> {
         Binding { viewModel.isTorchOn } set: { viewModel.setTorchOn($0) }
+    }
+
+    private var mat: Binding<Bool> {
+        Binding { settings.isDeskCameraMatOn } set: { viewModel.setMatOn($0) }
     }
 
     private var zoom: Binding<Bool> {
@@ -131,13 +150,14 @@ struct DeskCameraPicture: View {
     @State private var shift = CGSize.zero
 
     private var aspectRatio: CGFloat {
-        viewModel.settings.deskCameraQuarterTurns.isMultiple(of: 2) ? 16 / 9 : 9 / 16
+        viewModel.settings.deskCameraQuarterTurns.isMultiple(of: 2) && viewModel.mat == nil ? 16 / 9 : 9 / 16
     }
 
     var body: some View {
         DeskCameraLiveView(
             preview: viewModel.preview,
-            quarterTurns: viewModel.settings.deskCameraQuarterTurns
+            quarterTurns: viewModel.settings.deskCameraQuarterTurns,
+            frame: viewModel.mat?.frame.rect
         )
         .visualEffect { [shift] content, geometry in
             content.offset(x: shift.width * geometry.size.width, y: shift.height * geometry.size.height)
@@ -145,6 +165,11 @@ struct DeskCameraPicture: View {
         .aspectRatio(aspectRatio, contentMode: .fit)
         .background(.black)
         .clipped()
+        .overlay {
+            if let mat = viewModel.mat, viewModel.status == .live {
+                DeskCameraMatOverlay(mat: mat, quarterTurns: viewModel.settings.deskCameraQuarterTurns)
+            }
+        }
         .overlay {
             if isZoomMovable, viewModel.canMoveZoom {
                 DeskCameraZoomDragArea(viewModel: viewModel, shift: $shift)

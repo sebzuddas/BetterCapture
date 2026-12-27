@@ -48,7 +48,7 @@ Phone, 4K -> Mac -> find markers -> 9:16 frame -> live view
 - D4. The frame follows the mat. Ignore movements under 5 mm, so it doesn't jitter, and glide to the new place in about half a second.
 - D5. Two visible markers are enough to follow. With fewer, such as when a hand covers them, hold the last position and say so.
 - D6. If the frame would leave the camera's picture, stop at the edge and say which way to move the mat.
-- D7. Learn the markers' positions once, by lining them up with the mat's printed grid, and save them. Offer this again if they stop agreeing with each other.
+- D7. (Moved to step 3, which needs it for measuring. Until then the app uses the positions measured in the trial.) Learn the markers' positions once, by lining them up with the mat's printed grid, and save them. Offer this again if they stop agreeing with each other.
 
 ### Photos
 - D8. **Photo** saves the 9:16 frame from the full 4K picture. It needs at least three visible markers, and a still picture.
@@ -119,7 +119,7 @@ Seven 4K photos, flattened with marker positions learned from the first one.
 Make each step work on the real phone before starting the next. Commit after each.
 
 1. **(Done) Trial, outside the app.** About 10 photos: the empty mat, the calipers set to 50.00 mm in the middle and near two corners, then scissors, pens and wire cutters. Report the measuring error, whether the lens needs correcting, and how many outlines needed fixing with each method. **Stop here and decide whether to go on.**
-2. **Mat frame.** The 9:16 frame in the live view, following the mat.
+2. **Mat frame.** The 9:16 frame in the live view, following the mat. Desk recording is off in Mat mode until step 6.
 3. **Photo.** Photo, flattened copy and record.
 4. **Outline and name.** Suggest, correct, name, and save the DXF and `.scad`. **Usable for CAD from here.**
 5. **YOLO export.**

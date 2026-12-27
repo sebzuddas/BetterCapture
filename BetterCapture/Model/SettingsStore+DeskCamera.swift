@@ -33,6 +33,32 @@ extension SettingsStore {
         }
     }
 
+    /// Whether the desk camera's frame follows the cutting mat
+    var isDeskCameraMatOn: Bool {
+        get {
+            access(keyPath: \.isDeskCameraMatOn)
+            return defaults.bool(forKey: "isDeskCameraMatOn")
+        }
+        set {
+            withMutation(keyPath: \.isDeskCameraMatOn) {
+                defaults.set(newValue, forKey: "isDeskCameraMatOn")
+            }
+        }
+    }
+
+    /// The gap that the frame leaves around the cutting mat, in millimetres
+    var deskCameraMatBuffer: Double {
+        get {
+            access(keyPath: \.deskCameraMatBuffer)
+            return defaults.object(forKey: "deskCameraMatBuffer") as? Double ?? 15
+        }
+        set {
+            withMutation(keyPath: \.deskCameraMatBuffer) {
+                defaults.set(newValue, forKey: "deskCameraMatBuffer")
+            }
+        }
+    }
+
     /// The part of the picture that the desk camera's 2x zoom shows
     var deskCameraZoomArea: DeskCameraZoomArea {
         get {

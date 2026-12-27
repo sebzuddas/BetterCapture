@@ -12,6 +12,7 @@
 		6CA1B0012F8700000082CE23 /* KeyboardShortcuts in Frameworks */ = {isa = PBXBuildFile; productRef = 6CA1B0002F8700000082CE23 /* KeyboardShortcuts */; };
 		6CB2C100000000000000000B /* ArgumentParser in Frameworks */ = {isa = PBXBuildFile; productRef = 6CB2C100000000000000000A /* ArgumentParser */; };
 		6CB2C1000000000000000010 /* bettercapture in Embed Command Line Tool */ = {isa = PBXBuildFile; fileRef = 6CB2C1000000000000000002 /* bettercapture */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		6CDE5C0000000000000000A1 /* CAprilTag in Frameworks */ = {isa = PBXBuildFile; productRef = 6CDE5C0000000000000000A2 /* CAprilTag */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -98,6 +99,7 @@
 			files = (
 				6C5C123D2F3893FE0082CE23 /* Sparkle in Frameworks */,
 				6CA1B0012F8700000082CE23 /* KeyboardShortcuts in Frameworks */,
+				6CDE5C0000000000000000A1 /* CAprilTag in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -164,6 +166,7 @@
 			packageProductDependencies = (
 				6C0990E12F2BE0C200D48100 /* Sparkle */,
 				6CA1B0002F8700000082CE23 /* KeyboardShortcuts */,
+				6CDE5C0000000000000000A2 /* CAprilTag */,
 			);
 			productName = BetterCapture;
 			productReference = 6C0990AF2F2BE0C100D48100 /* BetterCapture.app */;
@@ -249,6 +252,7 @@
 				6C0990E02F2BE0C200D48100 /* XCRemoteSwiftPackageReference "Sparkle" */,
 				6CA1AFFF2F8700000082CE23 /* XCRemoteSwiftPackageReference "KeyboardShortcuts" */,
 				6CB2C1000000000000000009 /* XCRemoteSwiftPackageReference "swift-argument-parser" */,
+				6CDE5C0000000000000000A3 /* XCLocalSwiftPackageReference "Packages/CAprilTag" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 6C0990B02F2BE0C100D48100 /* Products */;
@@ -631,6 +635,13 @@
 		};
 /* End XCConfigurationList section */
 
+/* Begin XCLocalSwiftPackageReference section */
+		6CDE5C0000000000000000A3 /* XCLocalSwiftPackageReference "Packages/CAprilTag" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/CAprilTag;
+		};
+/* End XCLocalSwiftPackageReference section */
+
 /* Begin XCRemoteSwiftPackageReference section */
 		6C0990E02F2BE0C200D48100 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
 			isa = XCRemoteSwiftPackageReference;
@@ -673,6 +684,10 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 6CB2C1000000000000000009 /* XCRemoteSwiftPackageReference "swift-argument-parser" */;
 			productName = ArgumentParser;
+		};
+		6CDE5C0000000000000000A2 /* CAprilTag */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CAprilTag;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
