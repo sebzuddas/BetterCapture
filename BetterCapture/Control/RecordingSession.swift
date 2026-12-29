@@ -161,6 +161,7 @@ final class RecordingSession {
 
         state = .stopping
         endedAt = .now
+        let endTime = CMClockGetTime(CMClockGetHostTimeClock())
         durationTask?.cancel()
         durationTask = nil
         selectionBorderFrame.dismiss()
@@ -170,7 +171,7 @@ final class RecordingSession {
         do {
             try await captureEngine.stopCapture()
             isPresenterOverlayActive = false
-            let (outputURL, videoFrameCount) = try await assetWriter.finishWriting()
+            let (outputURL, videoFrameCount) = try await assetWriter.finishWriting(at: endTime)
             state = .finished
 
             logger.info("Recording \(self.id) saved to: \(outputURL.lastPathComponent)")

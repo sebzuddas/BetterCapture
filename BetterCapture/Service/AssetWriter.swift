@@ -579,11 +579,21 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
 
     // MARK: - Finalization
 
+    /// Repeats the last frame up to `time`, since a still screen delivers no frames that
+    /// would carry the recording to its end. Must be called with the lock held.
+    private func holdLastFrame(until time: CMTime) {
+        guard pendingPixelBuffer != nil else { return }
+        let end = CMTimeSubtract(pauseStartedAt ?? time, totalPausedDuration)
+        pendingIndex = max(pendingIndex, gridIndex(for: end) - 1)
+    }
+
     /// Finishes writing and finalizes the output file
+    /// - Parameter endTime: When the recording was stopped, on the host clock. Without it, the
+    ///                      file ends at the last video frame.
     /// - Returns: The output URL and the number of video frames written. A count of zero
     ///            means the file holds audio only, which happens when the capture source
     ///            stopped producing frames while audio kept flowing.
-    func finishWriting() async throws -> (url: URL, videoFrameCount: Int) {
+    func finishWriting(at endTime: CMTime? = nil) async throws -> (url: URL, videoFrameCount: Int) {
         // First critical section: validate state and let the drain loop close the video
         let (writerToFinish, url): (AVAssetWriter, URL)
 
@@ -607,6 +617,7 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
                     throw AssetWriterError.noFramesWritten
                 }
 
+                if let endTime { holdLastFrame(until: endTime) }
                 isFinishingVideo = true
                 return (assetWriter, url)
             }
