@@ -261,6 +261,9 @@ struct AudioSettingsView: View {
                             Text(device.name).tag(Optional(device.id))
                         }
                     }
+
+                    Toggle("Mono Microphone", isOn: $settings.isMicrophoneMono)
+                        .help("Plays the microphone on both sides. Use this if you only hear it on the left.")
                 }
             }
 

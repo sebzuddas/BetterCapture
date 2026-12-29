@@ -23,6 +23,7 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
     private var pixelBufferAdaptor: AVAssetWriterInputPixelBufferAdaptor?
     private(set) var audioInput: AVAssetWriterInput?
     private(set) var microphoneInput: AVAssetWriterInput?
+    private var isMicrophoneMono = false
 
     private(set) var isWriting = false
     private(set) var outputURL: URL?
@@ -202,6 +203,7 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
         }
 
         // Configure microphone input as separate track
+        isMicrophoneMono = settings.isMicrophoneMono
         if settings.captureMicrophone {
             let micSettings = AssetWriterSettings.audio(from: settings)
             microphoneInput = AVAssetWriterInput(mediaType: .audio, outputSettings: micSettings)
@@ -464,6 +466,7 @@ final class AssetWriter: CaptureEngineSampleBufferDelegate, @unchecked Sendable 
             else { return }
 
             startSessionIfNeeded(at: presentationTime)
+            let sampleBuffer = isMicrophoneMono ? sampleBuffer.mixedToMono() : sampleBuffer
 
             if !hasPaddedMicrophone {
                 hasPaddedMicrophone = true

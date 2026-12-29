@@ -345,8 +345,9 @@ final class DeskCameraViewModel {
         }
 
         let meter = audioLevelMonitor.meter
+        let isMono = settings.isMicrophoneMono
         let microphone = MicrophoneLevelSource { sound, hostTime in
-            recorder.append(sound, at: hostTime)
+            recorder.append(isMono ? sound.mixedToMono() : sound, at: hostTime)
             // A screen recording already feeds the meter with the same microphone
             if !meter.isFedByScreenRecording.load(ordering: .relaxed) {
                 meter.ingest(sound, from: .microphone)

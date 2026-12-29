@@ -423,6 +423,19 @@ final class SettingsStore {
         }
     }
 
+    /// Whether the microphone's channels are mixed into one, which plays on both sides
+    var isMicrophoneMono: Bool {
+        get {
+            access(keyPath: \.isMicrophoneMono)
+            return defaults.bool(forKey: "isMicrophoneMono")
+        }
+        set {
+            withMutation(keyPath: \.isMicrophoneMono) {
+                defaults.set(newValue, forKey: "isMicrophoneMono")
+            }
+        }
+    }
+
     var captureSystemAudio: Bool {
         get {
             access(keyPath: \.captureSystemAudio)
