@@ -88,15 +88,103 @@ Screen recordings:
 - N4 and N5 affect only the recorded video. The pointer on the user's own screen stays as it is.
 
 The mat, from the discussion on 2026-12-27:
-- N6. (v2) A 9:16 frame that centres on the cutting mat, using its ArUco markers, and follows it when it moves. The buffer around the mat is a guide on screen.
-- N7. (v2) Photos of objects on the mat with outlines, names and real measurements, for CAD and as context for AI.
-- N8. (v2) Export those photos as a YOLO dataset.
-- N9. Stop motion: photos taken one by one become a video.
+- N6. (Done, v2) A 9:16 frame that centres on the cutting mat, using its ArUco markers, and follows it when it moves. The buffer around the mat is a guide on screen.
+- N7. (Done, v2) Photos of objects on the mat with outlines, names and real measurements, for CAD and as context for AI.
+- N8. (Done, v2) Export those photos as a YOLO dataset.
+- N9. (v3) Stop motion: photos taken one by one become a video.
 - N10. Use the desk camera as a webcam. Making a camera of our own needs a paid Apple Developer account, so try sending the picture to OBS's virtual camera first. Not tested yet.
 - N11. Recognise objects live, with a model trained on the exported dataset.
-- N12. 3D: photos from several angles, for height and shape.
+- N12. (v3) 3D: photos from several angles, for height and shape.
 
-v2 is `0005-desk-camera-v2.md`.
+- N13. Use an iPhone as the desk camera, instead of the Samsung or beside it. See below.
+
+v2 is `0005-desk-camera-v2.md`, and the proposal for v3 is `0006-desk-camera-v3.md`.
+
+### iPhone as the desk camera (N13)
+
+Nearly everything from v1 and v2 can work. The Mac does the framing, measuring, outlining, naming, exporting and recording, and doesn't care where the picture comes from. Only the connection is made for Android.
+
+**Route: Continuity Camera**, Apple's way of using an iPhone as a Mac camera. It needs no iPhone app and no developer account. Apple requires an iPhone XR or later with iOS 16, signed in to the same Apple Account as the Mac, and allows one iPhone at a time (https://support.apple.com/en-us/102546). Nothing has been filmed with either iPhone yet.
+
+**Which iPhone: the old iPhone 12 first.** It can stay on the stand, so calls and picking it up don't get in the way. It meets Apple's requirements and has a 12 MP main camera (https://support.apple.com/en-us/111876). The Mac doesn't list it yet, so its video sizes are unknown. The iPhone 16 Pro is the fallback: on 2026-12-27 the Mac listed it with the sizes below.
+
+| | Samsung A16 now | iPhone 16 Pro, Continuity Camera |
+|---|---|---|
+| Video sent to the Mac | 3840x2160, 30 fps | 1920x1440, up to 60 fps |
+| Photos | 8 MP, from the video | Up to 12 MP according to Apple. Not tested |
+| Zoom from the app | 2x, movable | None on macOS. The Mac can only crop |
+| Light | Yes | The Mac lists no torch. Apple says flash works for photos. Not tested |
+| Connection | USB | USB or wireless, same Apple account |
+| Phone while in use | Dedicated | The user's own phone, so calls and picking it up interrupt filming. The iPhone 12 avoids this |
+
+What it means for each feature:
+
+| Feature | On the iPhone |
+|---|---|
+| Live view, recording, sound, timelapse, screen and desk together | Should work. The delay between picture and sound has to be measured again |
+| Mat frame and video that follows the mat | Works with a limit: the 47 x 26 cm frame fills most of 1920x1440, at about 4 pixels per mm at best. More room to follow means less detail |
+| Photos, outlines, CAD, YOLO | Should work, and may be better: 12 MP could give about 8 pixels per mm, against 4.5 now |
+| Height correction | Needs the iPhone's own value, since it now assumes the Samsung's lens |
+
+How to build it:
+- I1. Add a second `DeskCameraLink` that reads the iPhone with AVFoundation and compresses its frames on the Mac. Everything after the link then stays as it is.
+- I2. Stop assuming 3840x2160 (`DeskCameraMarkers.pictureSize`) and the Samsung's lens (`DeskCameraPhotoRecord.cameraHeight`). Save the camera's name in each record.
+- I3. Choose the phone in the menu. Hide what it can't do, such as 2x and the light.
+- I4. Take photos with `AVCapturePhotoOutput` at full size, instead of from the video.
+- I5. Warn if Center Stage, Portrait or Studio Light is on. They change the picture and would spoil measurements.
+
+**Test first, before building any of it:** on the iPhone 12, list its video sizes, then take one 12 MP photo and one minute of video of the mat. Check the detail, the measuring error against the grid, whether focus and exposure hold still, and whether the iPhone sits steadily at the right height. Compare with the Samsung, and only switch if the iPhone is clearly better.
+
+Possible later:
+- **Both phones at once.** The Samsung from above and the iPhone 12 from the side would give an object's height without calipers, and two angles for 3D (N12).
+- **LiDAR.** The iPhone 16 Pro has a depth sensor, but Continuity Camera doesn't list it, and the iPhone 12 has none. It would need an iPhone app. It is made for rooms, so it's probably too coarse for small parts.
+- **An iPhone app of our own**, for 4K, zoom, the light and depth. With a free Apple account it has to be installed again every 7 days, so only if Continuity Camera falls short.
+
+### Bigger datasets
+
+First drafted for v3, then moved here to keep v3 small.
+
+#### Quick Capture
+- E1. A switch in the Mat Photos window. While on, take a photo when something on the mat has changed and then stayed still for a second.
+- E2. Don't photograph the same arrangement twice, a hand (even one held still), or an empty mat.
+- E3. Play a sound for each photo, and another when one was skipped, so nobody has to look at the screen.
+- E4. Give every photo the name chosen at the start, and show how many there are of it.
+- E5. Afterwards, show all new photos as small pictures, so bad ones can be deleted at a glance.
+
+#### Cleaner CAD outlines
+- E10. Replace runs of short lines with straight lines, arcs and circles where they fit within 0.3 mm. Keep the original outline in the record.
+- E11. Offer round holes that Vision missed, such as those by the wire cutters' hinge, for the user to accept.
+- E12. Write arcs and circles to the DXF as such, so they can be selected and dimensioned in Onshape.
+
+#### Name suggestions
+- E13. Never train on this Mac. Train elsewhere, such as on a rented GPU, with Ultralytics on the exported dataset. That uploads the photos, so the user decides each time. Bring the model back as a Core ML file.
+- E14. The app suggests names for new photos. The user confirms them, and nothing is named silently.
+- E15. Report how often it is right on photos it has never seen. If that is below 90%, more photos come first.
+
+### Guided 3D capture
+
+First drafted for v3, then moved here because the phone's position is fixed. It needs the phone tilted about 45 degrees and about 35 cm away, or another camera such as the iPhone 12. Apple's Object Capture builds a mesh from 60 photos: 20 while the mat turns, with the object flat, on its side and upside down.
+
+On 2026-12-27, with 60 computer-made photos of a part of 30 x 40 x 80 mm with a speckled surface and perfect masks:
+
+| | Result |
+|---|---|
+| Phone 35 cm away | All 60 photos used. 30.5 x 40.5 x 80.6 mm |
+| The same, without telling it the lens | About 4% too big |
+| Phone 65 cm away, as it is now | Failed: only 33 of 60 photos used |
+| Desk and mat left in the photos, with masks given separately | Camera positions wrong |
+| Load on the M1 | About 25 seconds and 620 MB of memory, lowest finished quality |
+
+Real photos will be harder: plain or shiny surfaces, blur, shadows, and masks that Vision has to find.
+
+- G1. Guide three rounds of 20 photos. Show and say what to do next, and show a ring that fills up as the mat turns.
+- G2. Take each photo by itself when the mat has reached a new angle and is still. Skip it when a hand is in the way, and ask for that angle again.
+- G3. Before starting, check the tilt, the distance and that at least two markers are visible.
+- G4. Find the object with Vision, paint the rest black and crop. Say so when an object can't be found, instead of building a bad model.
+- G5. Give Object Capture the phone's lens, measured from the mat.
+- G6. Set the size from the markers in the first round.
+- G7. Save a USDZ for viewing and an STL in millimetres for OpenSCAD and Onshape, plus a record with the size and how many photos were used.
+- G8. Build only when asked, one at a time, never while recording, and with a cancel button. Delete the working files afterwards, and refuse to start with less than 5 GB of free disk space.
 
 ### Not planned yet
 

@@ -2,7 +2,7 @@
 
 Put an object on the cutting mat, take a photo, name it, and get two things from it: a true-to-scale outline for CAD, and a labelled picture for a YOLO dataset.
 
-v1 (`0003-desk-camera.md`) is built and stays as it is. Later ideas are in `0004-desk-camera-roadmap.md`. Build nothing from there unless it is also listed here.
+v1 (`0003-desk-camera.md`) and v2 are built. The proposal for v3 is `0006-desk-camera-v3.md`. Later ideas are in `0004-desk-camera-roadmap.md`. Build nothing from there unless it is also listed here.
 
 ## The result
 
@@ -127,7 +127,7 @@ Seven 4K photos, flattened with marker positions learned from the first one.
 Make each step work on the real phone before starting the next. Commit after each.
 
 1. **(Done) Trial, outside the app.** About 10 photos: the empty mat, the calipers set to 50.00 mm in the middle and near two corners, then scissors, pens and wire cutters. Report the measuring error, whether the lens needs correcting, and how many outlines needed fixing with each method. **Stop here and decide whether to go on.**
-2. **(Done) Mat frame.** The 9:16 frame in the live view, following the mat. 
+2. **(Done) Mat frame.** The 9:16 frame in the live view, following the mat.
 3. **(Done) Photo.** Photo, flattened copy and record.
 4. **(Done) Outline and name.** Suggest, correct, name, and save the DXF and `.scad`. **Usable for CAD from here.**
 5. **(Done) YOLO export.** Checked with Ultralytics 8.4.263: one round of training with outlines and one with boxes.
